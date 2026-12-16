@@ -109,6 +109,31 @@ a:hover { text-decoration: underline; }
   gap: 1rem;
 }
 
+/* Logo colours, by theme like the rest (the favicon follows the system theme). */
+:root {
+  --logo-body: #3d7a3a;
+  --logo-light: #52934e;
+  --logo-band: #8cc77f;
+  --logo-shadow: rgba(61,122,58,.16);
+  --logo-tomato: #d9542b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --logo-body: #8cc77f;
+    --logo-light: #addaa2;
+    --logo-band: #d3edcb;
+    --logo-shadow: rgba(140,199,127,.16);
+    --logo-tomato: #f08a5d;
+  }
+}
+:root[data-theme="dark"] {
+  --logo-body: #8cc77f;
+  --logo-light: #addaa2;
+  --logo-band: #d3edcb;
+  --logo-shadow: rgba(140,199,127,.16);
+  --logo-tomato: #f08a5d;
+}
+
 .brand {
   font-weight: 700;
   letter-spacing: -.02em;
@@ -120,6 +145,12 @@ a:hover { text-decoration: underline; }
 }
 .brand:hover { text-decoration: none; }
 .brand-logo { width: 1.5rem; height: 1.5rem; display: block; }
+.brand-logo svg { width: 100%; height: 100%; display: block; }
+.l-body { fill: var(--logo-body); }
+.l-light { fill: var(--logo-light); }
+.l-band { fill: var(--logo-band); }
+.l-shadow { fill: var(--logo-shadow); }
+.l-tomato { fill: var(--logo-tomato); }
 
 nav.main {
   display: flex;

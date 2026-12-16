@@ -9,8 +9,8 @@
   <title>{{ title }} · dished</title>
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbfaf6">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171a16">
-  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+  <link rel="icon" href="/static/favicon.svg?v={{ crate::web::ASSET_VERSION }}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v={{ crate::web::ASSET_VERSION }}">
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="stylesheet" href="/static/app.css?v={{ crate::web::ASSET_VERSION }}">
   <script src="/static/app.js?v={{ crate::web::ASSET_VERSION }}"></script>
@@ -20,7 +20,7 @@
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="/"><img class="brand-logo" src="/static/logo.svg" width="24" height="24" alt="">dished</a>
+      <a class="brand" href="/"><span class="brand-logo">{% include "_logo.html" %}</span>dished</a>
       {% if let Some(m) = me %}
       <nav class="main">
         <a href="/plan" {% if nav == "plan" %}class="active"{% endif %}>{{ t.nav_plan }}</a>
