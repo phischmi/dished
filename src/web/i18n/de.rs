@@ -1,8 +1,11 @@
 //! Deutsche Texte.
 
 use super::tr::*;
+use chrono::Weekday;
+
 use crate::{
     db::users::Role,
+    planning::Reason,
     units::{Category, Unit},
 };
 
@@ -144,7 +147,7 @@ pub static TR: Tr = Tr {
     consent_retry: "Starte die Verbindung im Client (z. B. claude.ai → Connector) erneut.",
     consent_title: "Zugriff erlauben?",
     consent_wants: "möchte auf dished zugreifen.",
-    consent_scope: "Er kann dann Rezepte und importierte Instagram-Posts lesen und Rezeptentwürfe anlegen, die ein Küchenchef prüft. Benutzer und Einstellungen kann er nicht ändern.",
+    consent_scope: "Er kann dann Rezepte, importierte Instagram-Posts und den Plan lesen, Rezeptentwürfe anlegen und Wochenpläne vorschlagen; beides prüft ein Küchenchef. Benutzer und Einstellungen kann er nicht ändern.",
     consent_redirect: "Weiterleitung an",
     allow: "Erlauben",
     deny: "Ablehnen",
@@ -204,6 +207,57 @@ pub static TR: Tr = Tr {
     merge_into: "Zusammenführen",
     possible_duplicates: "Ähnliche Rezepte",
     caption: "Instagram-Text",
+
+    nav_plan: "Plan",
+    format_day_month: "%d.%m.",
+    plan_add: "Gericht hinzufügen",
+    plan_draft: "Entwürfe lassen sich nicht planen. Veröffentliche das Rezept zuerst.",
+    plan_removed: "Aus dem Plan entfernt.",
+    plan_empty_day: "Nichts geplant",
+    plan_this_week: "Diese Woche",
+    plan_prev_week: "Vorige Woche",
+    plan_next_week: "Nächste Woche",
+    plan_remove_confirm: "Dieses Gericht aus dem Plan entfernen?",
+    plan_box: "Plan",
+    plan_on_day: "Tag",
+    never_cooked: "Noch nie gekocht",
+    add_to_plan: "In den Plan",
+    recommendations: "Vorschläge",
+    recommendations_empty: "Noch keine Vorschläge. Veröffentliche zuerst ein paar Rezepte.",
+    plan_search: "Oder ein Rezept suchen",
+    plan_pick: "Einplanen",
+    wishes_title: "Wünsche",
+    wishes_empty: "Keine offenen Wünsche. Öffne ein Rezept und tippe auf „Wünsch ich mir“.",
+    wish_this: "Wünsch ich mir",
+    wish_withdraw: "Wunsch zurückziehen",
+    wish_added: "Wunsch notiert.",
+    wish_withdrawn: "Wunsch zurückgezogen.",
+    proposal_title: "Planvorschlag",
+    proposal_review: "Ansehen",
+    proposal_accept: "Übernehmen",
+    proposal_reject: "Verwerfen",
+    proposal_closed: "Über diesen Vorschlag wurde schon entschieden.",
+    proposal_rejected: "Vorschlag verworfen.",
+    proposal_done: "Über diesen Vorschlag wurde schon entschieden. Frag den Assistenten bei Bedarf nach einem neuen.",
+    proposal_skip_hint: "Tage, an denen schon etwas geplant ist, werden beim Übernehmen übersprungen.",
+
+    nav_shopping: "Einkauf",
+    shopping_empty: "Die Liste ist leer. Erstelle sie aus dem Plan oder trag Sachen von Hand ein.",
+    shopping_generate: "Liste aus dem Plan erstellen",
+    shopping_generate_hint: "Von Hand eingetragene und abgehakte Sachen bleiben erhalten.",
+    shopping_this_week: "Diese Woche",
+    shopping_next_week: "Nächste Woche",
+    shopping_from_today: "erst ab heute",
+    shopping_add_placeholder: "z. B. 2 l Milch",
+    shopping_add_empty: "Gib zuerst etwas ein.",
+    shopping_pantry: "Vorrat prüfen",
+    shopping_pantry_hint: "Meist zu Hause. Hak ab, was du kaufen musst.",
+    shopping_clear: "Abgehakte entfernen",
+    shopping_clear_confirm: "Alle abgehakten, von Hand eingetragenen Sachen entfernen?",
+    shopping_cleared: "Abgehakte Sachen entfernt.",
+    shopping_nothing_planned: "Für diese Tage ist nichts geplant.",
+    shopping_manual: "von Hand",
+    shopping_live: "Aktualisiert sich live",
 
     role_name: |r| match r {
         Role::Chef => "Küchenchef",
@@ -387,4 +441,72 @@ pub static TR: Tr = Tr {
         };
         format!("{i} · {s} · {p}")
     },
+    weekday_short: |d| match d {
+        Weekday::Mon => "Mo",
+        Weekday::Tue => "Di",
+        Weekday::Wed => "Mi",
+        Weekday::Thu => "Do",
+        Weekday::Fri => "Fr",
+        Weekday::Sat => "Sa",
+        Weekday::Sun => "So",
+    },
+    weekday_long: |d| match d {
+        Weekday::Mon => "Montag",
+        Weekday::Tue => "Dienstag",
+        Weekday::Wed => "Mittwoch",
+        Weekday::Thu => "Donnerstag",
+        Weekday::Fri => "Freitag",
+        Weekday::Sat => "Samstag",
+        Weekday::Sun => "Sonntag",
+    },
+    week_label: |week, from, to| format!("KW {week} · {from} – {to}"),
+    plan_added: |title, day| format!("{title} für {day} eingeplant."),
+    last_cooked: |day| format!("Zuletzt gekocht: {day}"),
+    planned_on: |days| format!("Geplant: {days}"),
+    wished_by: |names| format!("Gewünscht von {names}"),
+    proposal_open: |n| {
+        if n == 1 {
+            "Der Assistent schlägt 1 Gericht für diese Woche vor.".into()
+        } else {
+            format!("Der Assistent schlägt {n} Gerichte für diese Woche vor.")
+        }
+    },
+    proposal_accepted: |added, skipped| {
+        let a = if added == 1 {
+            "1 Gericht übernommen".to_string()
+        } else {
+            format!("{added} Gerichte übernommen")
+        };
+        if skipped == 0 {
+            format!("{a}.")
+        } else {
+            format!("{a}, {skipped} übersprungen (Tag schon verplant).")
+        }
+    },
+    proposal_taken: |titles| format!("Schon geplant: {titles} – wird übersprungen"),
+    reason: |r| match r {
+        Reason::Wished(names) => format!("gewünscht von {}", names.join(", ")),
+        Reason::NeverCooked => "noch nie gekocht".into(),
+        Reason::NotCookedFor(d) if *d >= 14 => format!("seit {} Wochen nicht gekocht", d / 7),
+        Reason::NotCookedFor(d) => format!("seit {d} Tagen nicht gekocht"),
+        Reason::RecentlyCooked(d) => format!("vor {d} Tagen gekocht"),
+        Reason::Variety => "bringt Abwechslung".into(),
+        Reason::SimilarToWeek(tags) => format!("Woche hat schon {}", tags.join(", ")),
+    },
+    shopping_added: |n| {
+        if n == 1 {
+            "1 Sache hinzugefügt.".into()
+        } else {
+            format!("{n} Sachen hinzugefügt.")
+        }
+    },
+    shopping_generated: |n| {
+        if n == 1 {
+            "Liste aus 1 geplanten Gericht erstellt.".into()
+        } else {
+            format!("Liste aus {n} geplanten Gerichten erstellt.")
+        }
+    },
+    shopping_range: |from, to| format!("Aus dem Plan für {from} – {to}"),
+    shopping_for: |titles| format!("für {titles}"),
 };

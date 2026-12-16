@@ -215,6 +215,10 @@ async fn static_file(axum::extract::Path(name): axum::extract::Path<String>) -> 
             include_bytes!("../../static/htmx.min.js"),
             "text/javascript; charset=utf-8",
         ),
+        "sse.min.js" => (
+            include_bytes!("../../static/sse.min.js"),
+            "text/javascript; charset=utf-8",
+        ),
         "favicon.svg" => (include_bytes!("../../static/favicon.svg"), "image/svg+xml"),
         "logo.svg" => (include_bytes!("../../static/logo.svg"), "image/svg+xml"),
         "manifest.webmanifest" => (

@@ -498,7 +498,7 @@ dependencies = [
 
 [[package]]
 name = "dished"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -507,6 +507,7 @@ dependencies = [
  "base64 0.23.1",
  "chrono",
  "chrono-tz",
+ "futures-util",
  "html-escape",
  "image",
  "rand",

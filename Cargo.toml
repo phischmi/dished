@@ -1,6 +1,6 @@
 [package]
 name = "dished"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 description = "Self-hosted meal planner: recipe library from an Instagram export, weekly dinner plan, wishes and shopping list"
 license = "AGPL-3.0-or-later"
@@ -15,6 +15,7 @@ axum = { version = "0.8", features = ["multipart", "macros"] }
 base64 = "0.23"
 chrono = { version = "0.4", features = ["serde"] }
 chrono-tz = "0.10"
+futures-util = { version = "0.3", default-features = false }
 html-escape = "0.3"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 rand = "0.10"

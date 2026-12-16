@@ -1,10 +1,10 @@
 //! MCP server (Streamable HTTP). The assistant reads imported Instagram
-//! captions and turns them into recipe drafts; dished stores them for a
-//! chef's review.
+//! captions and turns them into recipe drafts, and proposes week plans;
+//! dished stores both for a chef's review.
 
 use std::sync::Arc;
 
-use chrono::TimeZone;
+use chrono::{Datelike, Duration, NaiveDate, TimeZone};
 use rmcp::{
     Json, ServerHandler,
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
@@ -25,7 +25,9 @@ use crate::{
         imports::{BatchState, Outcome},
     },
     import::drafts::{self, PostResult},
+    planning::{monday, parse_week, recommend, week_days},
     units::{Category, Unit},
+    web::views::today,
 };
 
 const DEFAULT_BATCH: i64 = 10;
@@ -49,7 +51,15 @@ following the rules.
 is checked first; if anything is wrong nothing is stored and the error lists every problem: \
 fix them and call again. Submitting the same batch again is harmless.
 5. If remaining_after_batch > 0, repeat steps 2–4. At the end tell the user in one short line \
-how many drafts are waiting and give the review_url."
+how many drafts are waiting and give the review_url.
+
+Planning workflow (dinners, Monday to Sunday):
+1. get_planning_context(week) – the week's planned meals and free days, open wishes, ranked \
+recommendations with reasons, recent meals and the household's servings.
+2. Choose a dinner for each free day the user wants planned: honour wishes, prefer recipes not \
+cooked for a long time, vary the dishes across the week, follow what the user asked for.
+3. propose_week_plan(week, entries, note) – dished stores the proposal; nothing enters the plan \
+until a chef accepts it. Tell the user in one short line and give the review_url."
         .to_string()
 }
 
@@ -223,6 +233,122 @@ pub struct SubmitResponse {
     pub next_step: String,
 }
 
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct WeekParams {
+    /// Any day of the week to plan (YYYY-MM-DD). Default: the current week.
+    #[serde(default)]
+    pub week: Option<String>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct PlannedMeal {
+    pub recipe_id: i64,
+    pub title: String,
+    pub servings: i64,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct DayInfo {
+    /// YYYY-MM-DD
+    pub day: String,
+    pub weekday: String,
+    pub meals: Vec<PlannedMeal>,
+    pub in_past: bool,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct WishInfo {
+    pub recipe_id: i64,
+    pub title: String,
+    pub wished_by: Vec<String>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct RecommendationInfo {
+    pub recipe_id: i64,
+    pub title: String,
+    pub tags: Vec<String>,
+    /// YYYY-MM-DD, null if never cooked.
+    pub last_cooked: Option<String>,
+    /// Why it ranks where it does, best first.
+    pub reasons: Vec<String>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct RecentMeal {
+    pub day: String,
+    pub title: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct OpenProposalInfo {
+    pub proposal_id: i64,
+    pub meals: usize,
+    pub review_url: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct PlanningContext {
+    pub today: String,
+    /// Monday of the week (YYYY-MM-DD). Pass it to propose_week_plan.
+    pub week: String,
+    pub days: Vec<DayInfo>,
+    /// Days of the week from today on with no dinner planned yet.
+    pub free_days: Vec<String>,
+    /// Servings cooked by default; propose other servings only when asked.
+    pub household_servings: i64,
+    pub open_wishes: Vec<WishInfo>,
+    /// Published recipes ranked for this week (best first, up to 30).
+    pub recommendations: Vec<RecommendationInfo>,
+    /// Dinners of the last three weeks, newest first.
+    pub recent_meals: Vec<RecentMeal>,
+    /// A proposal for this week still waiting for a chef. A new proposal
+    /// replaces it.
+    pub open_proposal: Option<OpenProposalInfo>,
+    pub next_step: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProposedMeal {
+    /// YYYY-MM-DD, a day of the proposed week.
+    pub day: String,
+    pub recipe_id: i64,
+    /// Only if it should differ from the household's servings (1–50).
+    #[serde(default)]
+    pub servings: Option<i64>,
+    /// One short sentence for the chef: why this dish on this day.
+    #[serde(default)]
+    pub reason: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ProposeParams {
+    /// Monday (or any day) of the week, YYYY-MM-DD.
+    pub week: String,
+    /// One or more dinners, at most one per day.
+    pub entries: Vec<ProposedMeal>,
+    /// Optional short note to the chef about the whole week.
+    #[serde(default)]
+    pub note: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ProposeResponse {
+    pub proposal_id: i64,
+    pub week: String,
+    pub meals: usize,
+    /// Proposed days that already have a dinner; they are skipped when the
+    /// chef accepts.
+    pub days_already_planned: Vec<String>,
+    /// Where a chef accepts or rejects the proposal.
+    pub review_url: String,
+    pub next_step: String,
+}
+
+const MAX_REASON: usize = 300;
+const MAX_NOTE: usize = 1000;
+
 #[tool_router(router = tool_router)]
 impl DishedMcp {
     pub fn new(state: AppState) -> Self {
@@ -383,6 +509,222 @@ impl DishedMcp {
                 _ => Err(internal(anyhow::anyhow!("batch vanished"))),
             },
         }
+    }
+
+    #[tool(
+        name = "get_planning_context",
+        description = "Step 1 of planning a week of dinners. Returns the week's days with \
+        planned meals and the free days, open wishes, published recipes ranked for the week \
+        with reasons (wishes, days since last cooked, variety), the dinners of the last three \
+        weeks, the household's servings and any open proposal. Read-only."
+    )]
+    pub async fn get_planning_context(
+        &self,
+        Parameters(p): Parameters<WeekParams>,
+    ) -> Result<Json<PlanningContext>, String> {
+        let db = &self.state.db;
+        let today = today();
+        let mon = match p.week.as_deref() {
+            Some(w) => {
+                parse_week(w).ok_or_else(|| format!("week \"{w}\" is not a date (YYYY-MM-DD)"))?
+            }
+            None => monday(today),
+        };
+        let days = week_days(mon);
+        let household = db::settings::household(db).await.map_err(internal)?;
+        let entries = db::plan::entries(db, days[0], days[6])
+            .await
+            .map_err(internal)?;
+        let ymd = |d: NaiveDate| d.format("%Y-%m-%d").to_string();
+        let day_infos: Vec<DayInfo> = days
+            .iter()
+            .map(|d| DayInfo {
+                day: ymd(*d),
+                weekday: d.weekday().to_string(),
+                in_past: *d < today,
+                meals: entries
+                    .iter()
+                    .filter(|e| e.day == ymd(*d))
+                    .map(|e| PlannedMeal {
+                        recipe_id: e.recipe_id,
+                        title: e.title.clone(),
+                        servings: e.servings.unwrap_or(household.default_servings),
+                    })
+                    .collect(),
+            })
+            .collect();
+        let free_days = day_infos
+            .iter()
+            .filter(|d| d.meals.is_empty() && !d.in_past)
+            .map(|d| d.day.clone())
+            .collect();
+        let week_ids: Vec<i64> = entries.iter().map(|e| e.recipe_id).collect();
+        let week_tags = db::plan::tags_between(db, days[0], days[6])
+            .await
+            .map_err(internal)?;
+        let candidates = db::plan::candidates(db, today).await.map_err(internal)?;
+        let recommendations = recommend(&candidates, today, &week_ids, &week_tags)
+            .into_iter()
+            .take(30)
+            .map(|r| {
+                let c = candidates.iter().find(|c| c.recipe_id == r.recipe_id);
+                RecommendationInfo {
+                    recipe_id: r.recipe_id,
+                    title: r.title,
+                    tags: c.map(|c| c.tags.clone()).unwrap_or_default(),
+                    last_cooked: c.and_then(|c| c.last_cooked).map(ymd),
+                    reasons: r.reasons.iter().map(|x| x.text()).collect(),
+                }
+            })
+            .collect();
+        let mut recent: Vec<RecentMeal> =
+            db::plan::entries(db, today - Duration::days(21), today - Duration::days(1))
+                .await
+                .map_err(internal)?
+                .into_iter()
+                .map(|e| RecentMeal {
+                    day: e.day,
+                    title: e.title,
+                })
+                .collect();
+        recent.reverse();
+        let open_wishes = db::plan::open_wishes(db)
+            .await
+            .map_err(internal)?
+            .into_iter()
+            .map(|w| WishInfo {
+                wished_by: w.names(),
+                recipe_id: w.recipe_id,
+                title: w.title,
+            })
+            .collect();
+        let open_proposal = db::plan::open_proposal(db, mon)
+            .await
+            .map_err(internal)?
+            .map(|p| OpenProposalInfo {
+                review_url: self.proposal_url(p.id),
+                proposal_id: p.id,
+                meals: p.entries.len(),
+            });
+        Ok(Json(PlanningContext {
+            today: ymd(today),
+            week: ymd(mon),
+            days: day_infos,
+            free_days,
+            household_servings: household.default_servings,
+            open_wishes,
+            recommendations,
+            recent_meals: recent,
+            open_proposal,
+            next_step: "Pick dinners for the free days the user wants planned, then call \
+                        propose_week_plan(week, entries, note)."
+                .into(),
+        }))
+    }
+
+    #[tool(
+        name = "propose_week_plan",
+        description = "Step 3 of planning a week. Stores a proposal of dinners for the week: \
+        entries [{day, recipe_id, servings?, reason}] with at most one dinner per day, days \
+        within the week, published recipe ids from get_planning_context. Validated as a whole \
+        and rejected without storing anything if something is wrong; the error lists every \
+        problem. Nothing enters the plan until a chef accepts the proposal in dished; a new \
+        proposal for the same week replaces an open one."
+    )]
+    pub async fn propose_week_plan(
+        &self,
+        Parameters(p): Parameters<ProposeParams>,
+    ) -> Result<Json<ProposeResponse>, String> {
+        let db = &self.state.db;
+        let mon = parse_week(&p.week)
+            .ok_or_else(|| format!("week \"{}\" is not a date (YYYY-MM-DD)", p.week))?;
+        let days = week_days(mon);
+        let mut errors = Vec::new();
+        let mut out = Vec::new();
+        if p.entries.is_empty() {
+            errors.push("entries is empty: propose at least one dinner".to_string());
+        }
+        if p.note.chars().count() > MAX_NOTE {
+            errors.push(format!("note is longer than {MAX_NOTE} characters"));
+        }
+        let mut seen = std::collections::HashSet::new();
+        for (i, e) in p.entries.iter().enumerate() {
+            let at = format!("entries[{i}]");
+            let day = NaiveDate::parse_from_str(e.day.trim(), "%Y-%m-%d").ok();
+            match day {
+                None => errors.push(format!("{at}.day \"{}\" is not a date (YYYY-MM-DD)", e.day)),
+                Some(d) if !days.contains(&d) => errors.push(format!(
+                    "{at}.day {} is not in the week {} – {}",
+                    e.day,
+                    days[0].format("%Y-%m-%d"),
+                    days[6].format("%Y-%m-%d")
+                )),
+                Some(d) if !seen.insert(d) => {
+                    errors.push(format!("{at}.day {}: only one dinner per day", e.day))
+                }
+                _ => {}
+            }
+            match db::recipes::get(db, e.recipe_id).await.map_err(internal)? {
+                None => errors.push(format!("{at}.recipe_id {} does not exist", e.recipe_id)),
+                Some(r) if r.is_draft() => errors.push(format!(
+                    "{at}.recipe_id {} is a draft; only published recipes can be planned",
+                    e.recipe_id
+                )),
+                _ => {}
+            }
+            if let Some(s) = e.servings
+                && !(1..=50).contains(&s)
+            {
+                errors.push(format!("{at}.servings {s} is not between 1 and 50"));
+            }
+            if e.reason.chars().count() > MAX_REASON {
+                errors.push(format!(
+                    "{at}.reason is longer than {MAX_REASON} characters"
+                ));
+            }
+            if let Some(d) = day {
+                out.push(db::plan::ProposedEntry {
+                    day: d,
+                    recipe_id: e.recipe_id,
+                    servings: e.servings,
+                    reason: e.reason.trim().to_string(),
+                });
+            }
+        }
+        if !errors.is_empty() {
+            return Err(format!(
+                "Rejected, nothing was stored. Fix these problems and propose the whole week \
+                 again:\n- {}",
+                errors.join("\n- ")
+            ));
+        }
+        out.sort_by_key(|e| e.day);
+        let id = db::plan::propose(db, mon, &out, p.note.trim())
+            .await
+            .map_err(internal)?;
+        let existing = db::plan::entries(db, days[0], days[6])
+            .await
+            .map_err(internal)?;
+        let days_already_planned = out
+            .iter()
+            .map(|e| e.day.format("%Y-%m-%d").to_string())
+            .filter(|d| existing.iter().any(|x| &x.day == d))
+            .collect();
+        tracing::info!(proposal = id, meals = out.len(), "week plan proposed");
+        Ok(Json(ProposeResponse {
+            proposal_id: id,
+            week: mon.format("%Y-%m-%d").to_string(),
+            meals: out.len(),
+            days_already_planned,
+            review_url: self.proposal_url(id),
+            next_step: "Tell the user in one short line that the proposal waits for a chef \
+                        and give the review_url."
+                .into(),
+        }))
+    }
+
+    fn proposal_url(&self, id: i64) -> String {
+        format!("{}/plan/proposals/{id}", self.state.cfg.base())
     }
 
     async fn response(

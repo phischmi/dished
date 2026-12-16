@@ -36,6 +36,18 @@ pub struct IngredientLine {
     pub staple: bool,
 }
 
+/// "200 g", "2 EL", "3", or empty without a quantity.
+pub fn amount_text(t: &Tr, quantity: Option<f64>, unit: units::Unit) -> String {
+    match quantity {
+        Some(q) => {
+            let u = (t.unit_short)(unit, q);
+            let n = format_quantity(q, unit);
+            if u.is_empty() { n } else { format!("{n} {u}") }
+        }
+        None => String::new(),
+    }
+}
+
 pub fn ingredient_lines(
     t: &Tr,
     items: &[Ingredient],
@@ -45,18 +57,11 @@ pub fn ingredient_lines(
     items
         .iter()
         .map(|i| {
-            let amount = match units::scale(i.quantity, from_servings, to_servings) {
-                Some(q) => {
-                    let unit = (t.unit_short)(i.unit, q);
-                    let n = format_quantity(q, i.unit);
-                    if unit.is_empty() {
-                        n
-                    } else {
-                        format!("{n} {unit}")
-                    }
-                }
-                None => String::new(),
-            };
+            let amount = amount_text(
+                t,
+                units::scale(i.quantity, from_servings, to_servings),
+                i.unit,
+            );
             IngredientLine {
                 amount,
                 name: i.name.clone(),

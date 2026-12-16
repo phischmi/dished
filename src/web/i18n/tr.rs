@@ -5,8 +5,11 @@
 
 use std::fmt::Display;
 
+use chrono::Weekday;
+
 use crate::{
     db::users::Role,
+    planning::Reason,
     units::{Category, Unit},
 };
 
@@ -216,6 +219,59 @@ pub struct Tr {
     pub possible_duplicates: &'static str,
     pub caption: &'static str,
 
+    // Plan, wishes and proposals
+    pub nav_plan: &'static str,
+    pub format_day_month: &'static str,
+    pub plan_add: &'static str,
+    pub plan_draft: &'static str,
+    pub plan_removed: &'static str,
+    pub plan_empty_day: &'static str,
+    pub plan_this_week: &'static str,
+    pub plan_prev_week: &'static str,
+    pub plan_next_week: &'static str,
+    pub plan_remove_confirm: &'static str,
+    pub plan_box: &'static str,
+    pub plan_on_day: &'static str,
+    pub never_cooked: &'static str,
+    pub add_to_plan: &'static str,
+    pub recommendations: &'static str,
+    pub recommendations_empty: &'static str,
+    pub plan_search: &'static str,
+    pub plan_pick: &'static str,
+    pub wishes_title: &'static str,
+    pub wishes_empty: &'static str,
+    pub wish_this: &'static str,
+    pub wish_withdraw: &'static str,
+    pub wish_added: &'static str,
+    pub wish_withdrawn: &'static str,
+    pub proposal_title: &'static str,
+    pub proposal_review: &'static str,
+    pub proposal_accept: &'static str,
+    pub proposal_reject: &'static str,
+    pub proposal_closed: &'static str,
+    pub proposal_rejected: &'static str,
+    pub proposal_done: &'static str,
+    pub proposal_skip_hint: &'static str,
+
+    // Shopping list
+    pub nav_shopping: &'static str,
+    pub shopping_empty: &'static str,
+    pub shopping_generate: &'static str,
+    pub shopping_generate_hint: &'static str,
+    pub shopping_this_week: &'static str,
+    pub shopping_next_week: &'static str,
+    pub shopping_from_today: &'static str,
+    pub shopping_add_placeholder: &'static str,
+    pub shopping_add_empty: &'static str,
+    pub shopping_pantry: &'static str,
+    pub shopping_pantry_hint: &'static str,
+    pub shopping_clear: &'static str,
+    pub shopping_clear_confirm: &'static str,
+    pub shopping_cleared: &'static str,
+    pub shopping_nothing_planned: &'static str,
+    pub shopping_manual: &'static str,
+    pub shopping_live: &'static str,
+
     // Names of closed lists
     pub role_name: fn(Role) -> &'static str,
     pub category_name: fn(Category) -> &'static str,
@@ -223,6 +279,8 @@ pub struct Tr {
     pub unit_short: fn(Unit, f64) -> &'static str,
     /// Unit in a drop-down.
     pub unit_name: fn(Unit) -> &'static str,
+    pub weekday_short: fn(Weekday) -> &'static str,
+    pub weekday_long: fn(Weekday) -> &'static str,
 
     // Texts with numbers or names
     pub login_password_too_short: fn(&dyn Display) -> String,
@@ -245,4 +303,17 @@ pub struct Tr {
     pub import_media: fn(i64, i64, i64) -> String,
     pub review_open: fn(i64) -> String,
     pub review_counts: fn(i64, i64, i64) -> String,
+    pub week_label: fn(u32, &str, &str) -> String,
+    pub plan_added: fn(&str, &str) -> String,
+    pub last_cooked: fn(&str) -> String,
+    pub planned_on: fn(&str) -> String,
+    pub wished_by: fn(&str) -> String,
+    pub proposal_open: fn(i64) -> String,
+    pub proposal_accepted: fn(i64, i64) -> String,
+    pub proposal_taken: fn(&str) -> String,
+    pub reason: fn(&Reason) -> String,
+    pub shopping_added: fn(i64) -> String,
+    pub shopping_generated: fn(i64) -> String,
+    pub shopping_range: fn(&str, &str) -> String,
+    pub shopping_for: fn(&str) -> String,
 }

@@ -101,6 +101,27 @@ impl Lang {
         local.format(self.tr().format_date).to_string()
     }
 
+    /// "Mi, 18.12." / "Wed, Dec 18".
+    pub fn weekday_date(self, d: chrono::NaiveDate) -> String {
+        use chrono::Datelike;
+        format!(
+            "{}, {}",
+            (self.tr().weekday_short)(d.weekday()),
+            d.format(self.tr().format_day_month)
+        )
+    }
+
+    /// "Mittwoch" / "Wednesday".
+    pub fn weekday(self, d: chrono::NaiveDate) -> &'static str {
+        use chrono::Datelike;
+        (self.tr().weekday_long)(d.weekday())
+    }
+
+    /// A calendar day: "18.12.2026" / "2026-12-18".
+    pub fn naive(self, d: chrono::NaiveDate) -> String {
+        d.format(self.tr().format_date).to_string()
+    }
+
     /// "03.12.2026" / "2026-12-03" for a stored YYYY-MM-DD date.
     pub fn date(self, ymd: &str) -> String {
         match chrono::NaiveDate::parse_from_str(ymd, "%Y-%m-%d") {

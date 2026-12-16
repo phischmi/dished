@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<div class="page-head">
+  <div>
+    <h1>{{ t.nav_shopping }}</h1>
+    {% if !range.is_empty() %}<p class="muted small">{{ range }}</p>{% endif %}
+  </div>
+</div>
+
+<form method="post" action="/shopping" class="shop-add" hx-post="/shopping" hx-target="#shopping-list" hx-swap="innerHTML" data-reset-on-success>
+  <textarea name="text" rows="1" placeholder="{{ t.shopping_add_placeholder }}" aria-label="{{ t.shopping_add_placeholder }}" required></textarea>
+  <button class="primary" type="submit">{{ t.add }}</button>
+</form>
+
+<div hx-ext="sse" sse-connect="/shopping/events">
+  <div id="shopping-list" hx-get="/shopping/list" hx-trigger="sse:changed" hx-swap="innerHTML">{{ list|safe }}</div>
+</div>
+
+{% if let Some(m) = me %}{% if m.is_chef() %}
+<section class="card">
+  <h2>{{ t.shopping_generate }}</h2>
+  <p class="muted small">{{ t.shopping_generate_hint }}</p>
+  <form method="post" action="/shopping/generate" class="form-actions">
+    <button class="primary" type="submit" name="week" value="{{ this_week }}">{{ t.shopping_this_week }}</button>
+    <button type="submit" name="week" value="{{ next_week }}">{{ t.shopping_next_week }}</button>
+    <label class="check"><input type="checkbox" name="from_today" value="1"> {{ t.shopping_from_today }}</label>
+  </form>
+</section>
+{% endif %}{% endif %}
+{% endblock %}

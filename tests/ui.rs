@@ -67,6 +67,13 @@ async fn all_pages_render_and_escape() {
         "/import/status",
         "/import/review",
         "/account",
+        "/plan",
+        "/plan?week=2026-01-05",
+        "/plan?week=garbage",
+        "/plan/add?day=2026-01-07&q=pasta",
+        "/shopping",
+        "/shopping/list",
+        "/static/sse.min.js",
         "/healthz",
         "/.well-known/oauth-protected-resource",
         "/.well-known/oauth-authorization-server",
@@ -94,7 +101,7 @@ async fn all_pages_render_and_escape() {
         }
     }
     let resp = get(&app, &chef, "/").await;
-    assert_eq!(location(&resp), "/recipes");
+    assert_eq!(location(&resp), "/plan");
 }
 
 #[tokio::test]

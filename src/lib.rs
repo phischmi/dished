@@ -11,6 +11,8 @@ pub mod error;
 pub mod images;
 pub mod import;
 pub mod mcp;
+pub mod planning;
+pub mod shopping;
 pub mod units;
 pub mod util;
 pub mod web;

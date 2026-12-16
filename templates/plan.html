@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<div class="page-head">
+  <h1>{{ t.nav_plan }}</h1>
+  <nav class="week-nav" aria-label="{{ t.nav_plan }}">
+    <a class="btn sm" href="/plan?week={{ prev }}" aria-label="{{ t.plan_prev_week }}" title="{{ t.plan_prev_week }}">‹</a>
+    <span class="week-label">{{ week_label }}</span>
+    <a class="btn sm" href="/plan?week={{ next }}" aria-label="{{ t.plan_next_week }}" title="{{ t.plan_next_week }}">›</a>
+    {% if !this_week %}<a class="btn sm" href="/plan">{{ t.plan_this_week }}</a>{% endif %}
+  </nav>
+</div>
+
+{% if let Some((pid, text)) = proposal %}
+<div class="card accent-card row-between">
+  <span>{{ text }}</span>
+  <a class="btn primary" href="/plan/proposals/{{ pid }}">{{ t.proposal_review }}</a>
+</div>
+{% endif %}
+
+<div class="week">
+  {% for d in days %}
+  <section class="day card{% if d.today %} today{% endif %}{% if d.past %} past{% endif %}" id="d-{{ d.ymd }}">
+    <header class="day-head">
+      <h2>{{ d.weekday }} <span class="muted">{{ d.date }}</span></h2>
+      {% if let Some(m) = me %}{% if m.is_chef() %}
+      <a class="btn sm" href="/plan/add?day={{ d.ymd }}" aria-label="{{ t.plan_add }}" title="{{ t.plan_add }}">+</a>
+      {% endif %}{% endif %}
+    </header>
+    {% if d.entries.is_empty() %}
+    <p class="muted small day-empty">{{ t.plan_empty_day }}</p>
+    {% else %}
+    <ul class="meals">
+      {% for e in d.entries %}
+      <li class="meal">
+        <a class="meal-link" href="/recipes/{{ e.recipe_id }}">
+          {% if let Some(th) = e.thumb %}<img class="meal-thumb" src="/images/thumbs/{{ th }}" alt="" loading="lazy">{% else %}<span class="meal-thumb placeholder" aria-hidden="true"></span>{% endif %}
+          <span><span class="meal-title">{{ e.title }}</span><br><span class="muted small">{{ e.servings }}</span></span>
+        </a>
+        {% if let Some(m) = me %}{% if m.is_chef() %}
+        <form method="post" action="/plan/{{ e.id }}/delete" data-confirm="{{ t.plan_remove_confirm }}">
+          <button class="sm danger" type="submit" aria-label="{{ t.delete }}" title="{{ t.delete }}">×</button>
+        </form>
+        {% endif %}{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+
+<section class="card">
+  <h2>{{ t.wishes_title }}</h2>
+  {% if wishes.is_empty() %}
+  <p class="muted">{{ t.wishes_empty }}</p>
+  {% else %}
+  <ul class="plain-list">
+    {% for w in wishes %}
+    <li class="row-between">
+      <span><a href="/recipes/{{ w.recipe_id }}">{{ w.title }}</a> <span class="muted small">· {{ (t.wished_by)(w.names().join(", ").as_str()) }}</span></span>
+      {% if w.by(my_id.clone()) %}
+      <form method="post" action="/recipes/{{ w.recipe_id }}/unwish">
+        <input type="hidden" name="back" value="/plan?week={{ week }}">
+        <button class="sm" type="submit">{{ t.wish_withdraw }}</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endblock %}

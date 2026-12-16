@@ -1,0 +1,26 @@
+{% if empty %}
+<div class="card empty"><p>{{ t.shopping_empty }}</p></div>
+{% else %}
+{% for g in groups %}
+<section class="shop-group">
+  <h2 class="shop-head">{{ g.name }} {% if g.open > 0 %}<span class="muted count">{{ g.open }}</span>{% endif %}</h2>
+  <ul class="shop-list">
+    {% for i in g.items %}{% include "_shopping_item.html" %}{% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% if !pantry.is_empty() %}
+<details class="shop-group pantry">
+  <summary class="shop-head">{{ t.shopping_pantry }} <span class="muted count">{{ pantry.len() }}</span></summary>
+  <p class="muted small">{{ t.shopping_pantry_hint }}</p>
+  <ul class="shop-list">
+    {% for i in pantry %}{% include "_shopping_item.html" %}{% endfor %}
+  </ul>
+</details>
+{% endif %}
+{% if checked_manual > 0 %}
+<form method="post" action="/shopping/clear" class="form-actions" data-confirm="{{ t.shopping_clear_confirm }}">
+  <button type="submit">{{ t.shopping_clear }}</button>
+</form>
+{% endif %}
+{% endif %}

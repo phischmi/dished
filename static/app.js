@@ -157,6 +157,23 @@
     if (f.hasAttribute("data-busy")) f.classList.add("busy");
   });
 
+  // Shopping list: Enter adds the item (Shift+Enter for another line), and
+  // the field empties once htmx has added it.
+  document.addEventListener("keydown", function (e) {
+    var ta = e.target;
+    if (e.key !== "Enter" || e.shiftKey || e.isComposing || !ta.matches || !ta.matches("form[data-reset-on-success] textarea")) return;
+    e.preventDefault();
+    if (ta.value.trim() && ta.form.requestSubmit) ta.form.requestSubmit();
+  });
+  document.addEventListener("htmx:afterRequest", function (e) {
+    var f = e.detail && e.detail.elt;
+    if (f && f.matches && f.matches("form[data-reset-on-success]") && e.detail.successful) {
+      f.reset();
+      var ta = f.querySelector("textarea");
+      if (ta) ta.focus();
+    }
+  });
+
   // Installed app: register the service worker (it caches nothing).
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {

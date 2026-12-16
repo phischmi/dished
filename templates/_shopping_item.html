@@ -1,0 +1,16 @@
+<li class="shop-item{% if i.checked %} checked{% endif %}" id="item-{{ i.id }}">
+  <form method="post" action="/shopping/{{ i.id }}/toggle" hx-post="/shopping/{{ i.id }}/toggle" hx-target="#item-{{ i.id }}" hx-swap="outerHTML" class="shop-toggle">
+    <button type="submit" role="checkbox" aria-checked="{% if i.checked %}true{% else %}false{% endif %}">
+      <span class="tick" aria-hidden="true"></span>
+      <span class="shop-text">
+        <span>{% if !i.amount.is_empty() %}<span class="shop-amount">{{ i.amount }}</span> {% endif %}<span class="shop-name">{{ i.name }}</span>{% if !i.note.is_empty() %} <span class="muted">({{ i.note }})</span>{% endif %}</span>
+        {% if !i.sources.is_empty() %}<span class="shop-src muted small">{{ (t.shopping_for)(i.sources.as_str()) }}</span>{% else %}{% if i.manual %}<span class="shop-src muted small">{{ t.shopping_manual }}</span>{% endif %}{% endif %}
+      </span>
+    </button>
+  </form>
+  {% if i.manual %}
+  <form method="post" action="/shopping/{{ i.id }}/delete" hx-post="/shopping/{{ i.id }}/delete" hx-target="#item-{{ i.id }}" hx-swap="outerHTML">
+    <button class="sm danger shop-del" type="submit" aria-label="{{ t.delete }}" title="{{ t.delete }}">×</button>
+  </form>
+  {% endif %}
+</li>

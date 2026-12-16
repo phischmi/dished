@@ -8,6 +8,7 @@ use crate::{
     db::Db,
     images::Images,
     import::Importer,
+    shopping::{Live, ShoppingExport},
 };
 
 #[derive(Clone)]
@@ -18,6 +19,10 @@ pub struct AppState {
     pub images: Images,
     pub oauth: Arc<OAuthState>,
     pub importer: Arc<Importer>,
+    /// Wakes open shopping pages.
+    pub shopping: Live,
+    /// Mirror of the shopping list in another app (none yet).
+    pub shopping_export: Option<Arc<dyn ShoppingExport>>,
 }
 
 impl AppState {
@@ -27,6 +32,8 @@ impl AppState {
             login: Arc::default(),
             oauth: Arc::new(OAuthState::new()?),
             importer: Arc::default(),
+            shopping: Live::default(),
+            shopping_export: None,
             db,
             cfg,
         })

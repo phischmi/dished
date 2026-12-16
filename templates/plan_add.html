@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<div class="page-head">
+  <div>
+    <h1>{{ t.plan_add }}</h1>
+    <p class="muted">{{ day_label }}</p>
+  </div>
+  <div class="form-actions"><a class="btn" href="{{ back }}">{{ t.back }}</a></div>
+</div>
+
+<section class="card">
+  <h2>{{ t.recommendations }}</h2>
+  {% if recs.is_empty() %}
+  <p class="muted">{{ t.recommendations_empty }}</p>
+  {% else %}
+  <ul class="pick-list">
+    {% for r in recs %}
+    <li class="pick">
+      <a class="meal-link" href="/recipes/{{ r.recipe_id }}">
+        {% if let Some(th) = r.thumb %}<img class="meal-thumb" src="/images/thumbs/{{ th }}" alt="" loading="lazy">{% else %}<span class="meal-thumb placeholder" aria-hidden="true"></span>{% endif %}
+        <span><span class="meal-title">{{ r.title }}</span><br><span class="muted small">{{ r.reasons }}</span></span>
+      </a>
+      <form method="post" action="/plan">
+        <input type="hidden" name="day" value="{{ day }}">
+        <input type="hidden" name="recipe_id" value="{{ r.recipe_id }}">
+        <input type="hidden" name="servings" value="">
+        <input type="hidden" name="back" value="{{ back }}">
+        <button class="primary sm" type="submit">{{ t.plan_pick }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>{{ t.plan_search }}</h2>
+  <form method="get" action="/plan/add" class="search-row">
+    <input type="hidden" name="day" value="{{ day }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="{{ t.search_recipes }}" aria-label="{{ t.search_recipes }}">
+    <button type="submit">{{ t.search }}</button>
+  </form>
+  {% if !q.is_empty() %}
+  {% if results.is_empty() %}
+  <p class="muted">{{ t.no_recipes_found }}</p>
+  {% else %}
+  <ul class="pick-list">
+    {% for c in results %}
+    <li class="pick">
+      <a class="meal-link" href="/recipes/{{ c.id }}">
+        {% if let Some(th) = c.thumb %}<img class="meal-thumb" src="/images/thumbs/{{ th }}" alt="" loading="lazy">{% else %}<span class="meal-thumb placeholder" aria-hidden="true"></span>{% endif %}
+        <span class="meal-title">{{ c.title }}</span>
+      </a>
+      {% if c.status == "draft" %}
+      <span class="badge warn">{{ t.draft }}</span>
+      {% else %}
+      <form method="post" action="/plan">
+        <input type="hidden" name="day" value="{{ day }}">
+        <input type="hidden" name="recipe_id" value="{{ c.id }}">
+        <input type="hidden" name="servings" value="">
+        <input type="hidden" name="back" value="{{ back }}">
+        <button class="primary sm" type="submit">{{ t.plan_pick }}</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

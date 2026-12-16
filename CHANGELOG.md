@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+Week plan, wishes and the shopping list.
+
+- *Plan*: the week Monday to Sunday is the new start page. Chefs add meals per day with servings, from rule-based suggestions (wishes, days since last cooked, variety, each with its reason), a search or the recipe page, and remove them.
+- *Wishes*: everyone can wish a recipe and withdraw their wish; wishes show on the plan and the recipe page and count as fulfilled once the recipe is planned.
+- The recipe page shows when it was last cooked and when it is planned next.
+- *Shopping list* made from a week of the plan: amounts add up (g/kg, ml/l), units that do not convert stay separate, grouped by shop section with the recipes that need them, pantry items in a folded *Check your pantry* section. Items added by hand and ticks survive making the list again. Big tap targets, live updates for everyone (server-sent events).
+- MCP tools `get_planning_context` and `propose_week_plan`. A proposal is stored and changes nothing until a chef accepts it under *Plan*.
+
 ## 0.2.0
 
 Instagram import with Claude.

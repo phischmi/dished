@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<div class="page-head">
+  <h1>{{ t.proposal_title }}</h1>
+  <div class="form-actions"><a class="btn" href="{{ week_url }}">{{ t.back }}</a></div>
+</div>
+{% if !note.is_empty() %}<p class="pre lead">{{ note }}</p>{% endif %}
+{% if !open %}<div class="alert" role="status">{{ t.proposal_done }}</div>{% endif %}
+<section class="card">
+  <ul class="plain-list">
+    {% for l in lines %}
+    <li>
+      <div class="row-between">
+        <strong>{{ l.day }}</strong>
+        <span class="muted small">{{ l.servings }}</span>
+      </div>
+      <a href="/recipes/{{ l.recipe_id }}">{{ l.title }}</a>
+      {% if !l.reason.is_empty() %}<div class="muted small">{{ l.reason }}</div>{% endif %}
+      {% if !l.taken.is_empty() %}<div class="small warn-text">{{ (t.proposal_taken)(l.taken.join(", ").as_str()) }}</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% if open %}
+<p class="muted small">{{ t.proposal_skip_hint }}</p>
+<div class="form-actions">
+  <form method="post" action="/plan/proposals/{{ id }}/accept"><button class="primary" type="submit">{{ t.proposal_accept }}</button></form>
+  <form method="post" action="/plan/proposals/{{ id }}/reject"><button class="danger" type="submit">{{ t.proposal_reject }}</button></form>
+</div>
+{% endif %}
+{% endblock %}

@@ -13,8 +13,10 @@ mod macros {
 
 pub mod imports;
 pub mod oauth;
+pub mod plan;
 pub mod recipes;
 pub mod settings;
+pub mod shopping;
 pub mod ui_sessions;
 pub mod users;
 

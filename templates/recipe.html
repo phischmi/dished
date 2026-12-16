@@ -30,10 +30,38 @@
   <p class="muted small meta">
     {{ (t.servings_count)(r.recipe.servings.clone()) }}
     {% if r.recipe.source == "instagram" %}
-    · {{ t.from_instagram }}{% if let Some(ts) = r.recipe.posted_at %} · {{ (t.posted_on)(lang.datetime(ts.clone()).as_str()) }}{% endif %}
+    · {{ t.from_instagram }}{% if let Some(ts) = r.recipe.posted_at %} · {{ (t.posted_on)(lang.day(ts.clone()).as_str()) }}{% endif %}
     {% if let Some(u) = r.recipe.source_url %} · <a href="{{ u }}" rel="noopener noreferrer" target="_blank">{{ t.on_instagram }}</a>{% endif %}
     {% endif %}
   </p>
+
+  {% if !r.recipe.is_draft() %}
+  <section class="card plan-box">
+    <div class="row-between">
+      <div>
+        <div>{{ plan.last_cooked }}</div>
+        {% if !plan.upcoming.is_empty() %}<div class="muted small">{{ (t.planned_on)(plan.upcoming.as_str()) }}</div>{% endif %}
+        {% if !plan.wished_by.is_empty() %}<div class="muted small">{{ (t.wished_by)(plan.wished_by.as_str()) }}</div>{% endif %}
+      </div>
+      {% if plan.mine %}
+      <form method="post" action="/recipes/{{ r.recipe.id }}/unwish"><button type="submit">{{ t.wish_withdraw }}</button></form>
+      {% else %}
+      <form method="post" action="/recipes/{{ r.recipe.id }}/wish"><button type="submit">♥ {{ t.wish_this }}</button></form>
+      {% endif %}
+    </div>
+    {% if let Some(m) = me %}{% if m.is_chef() %}
+    <form method="post" action="/plan" class="plan-add">
+      <input type="hidden" name="recipe_id" value="{{ r.recipe.id }}">
+      <input type="hidden" name="back" value="/recipes/{{ r.recipe.id }}">
+      <select name="day" aria-label="{{ t.plan_on_day }}">
+        {% for (v, label) in plan.days %}<option value="{{ v }}">{{ label }}</option>{% endfor %}
+      </select>
+      <input type="number" name="servings" min="1" max="50" value="{{ plan.default_servings }}" aria-label="{{ t.servings }}" title="{{ t.servings }}">
+      <button class="primary" type="submit">{{ t.add_to_plan }}</button>
+    </form>
+    {% endif %}{% endif %}
+  </section>
+  {% endif %}
 
   <div class="recipe-cols">
     {{ scaler|safe }}

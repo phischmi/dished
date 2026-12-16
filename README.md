@@ -27,12 +27,46 @@ deactivated.
 A recipe has a title, servings, tags, a description, photos (the first is the
 cover), ingredients and steps. Ingredients have a quantity, a unit, a name, a
 note and a shopping category; *pantry* ingredients (salt, oil …, configurable
-under *Settings*) stay off the shopping list. Pasting lines such as
+under *Settings*) land in a folded *Check your pantry* section of the shopping
+list. Pasting lines such as
 `200 g Mehl, gesiebt` or `2 EL Olivenöl` into *Add ingredients as text* fills
 in quantity, unit and name. On the recipe page, the servings scaler rescales
 all quantities.
 
 New recipes can be saved as *draft*; drafts are visible to chefs only.
+
+## Week plan and wishes
+
+The start page is the week plan, Monday to Sunday, one dinner per day (more
+are possible). Chefs add a meal with *+* on a day – with suggestions and their
+reasons – or with *Add to plan* on a recipe page, where they also pick the
+servings. Servings come from the plan entry, else the household default, else
+the recipe.
+
+Suggestions are rule-based: open wishes first, then what has not been cooked
+for a long time (or never), with a bonus for variety against the tags already
+in the week and a penalty for recipes cooked in the last two weeks. The recipe
+page shows when it was last cooked and when it is planned next.
+
+Everyone can wish a recipe (*I'd like this*) and withdraw their own wish. A
+wish counts as fulfilled once the recipe lands in the plan.
+
+## Shopping list
+
+A chef makes the list from a week of the plan (*This week*, *Next week*,
+optionally only from today on). Ingredients of the same name add up, also
+across units of one kind (g and kg, ml and l); amounts that do not convert
+(2 cloves and 1 tbsp) stay separate lines. Items are grouped by shop section
+and show which recipes need them; pantry items wait in a folded *Check your
+pantry* section.
+
+Everyone can tick items off and add items by hand (`2 l Milch`, one per line).
+Making the list again keeps the items added by hand and what was ticked.
+Every open list updates live (server-sent events), so two people can shop
+together.
+
+Sending the list to Bring (via Home Assistant) is prepared in the code
+(`ShoppingExport` in `src/shopping.rs`) but not built yet.
 
 ## Instagram import
 
@@ -73,6 +107,12 @@ tied to that chef: it stops working when the user is deactivated or no longer
 a chef. Chefs see and disconnect clients under *Settings*.
 
 Other clients can use a static bearer token instead (`DISHED_MCP_TOKEN`).
+
+Planning a week: ask Claude e.g. *"Plan next week's dinners with dished,
+Friday is pizza night"*. It calls `get_planning_context` (the week, free days,
+wishes, ranked suggestions with reasons, recent meals) and `propose_week_plan`.
+The proposal does not change the plan: a chef opens the link, checks it and
+accepts or rejects it. Days planned meanwhile are skipped on accepting.
 
 ## Run it
 

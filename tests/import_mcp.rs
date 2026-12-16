@@ -759,3 +759,132 @@ async fn broken_exports_are_reported() {
         Some(dished::import::Failure::Unreadable(_))
     ));
 }
+
+#[tokio::test]
+async fn mcp_week_planning() {
+    use dished::db::recipes::{Ingredient, Origin, RecipeInput, Status};
+    let token = "p".repeat(40);
+    let s = start(Some(&token)).await;
+    let chef = s.env.chef().await;
+    let db = &s.state.db;
+    let mk = |title: &'static str, status: Status| RecipeInput {
+        title: title.into(),
+        description: String::new(),
+        servings: 2,
+        tags: vec!["pasta".into()],
+        status: Some(status),
+        ingredients: vec![Ingredient {
+            quantity: Some(100.0),
+            unit: dished::units::Unit::G,
+            name: "Nudeln".into(),
+            note: String::new(),
+            category: dished::units::Category::DryGoods,
+            is_staple: false,
+        }],
+        steps: vec![],
+    };
+    let a = db::recipes::create(db, &mk("Carbonara", Status::Published), &Origin::default())
+        .await
+        .unwrap();
+    let b = db::recipes::create(db, &mk("Lasagne", Status::Published), &Origin::default())
+        .await
+        .unwrap();
+    let draft = db::recipes::create(db, &mk("Entwurf", Status::Draft), &Origin::default())
+        .await
+        .unwrap();
+    let hash = dished::auth::hash_password("password-123").await.unwrap();
+    let anna = db::users::create(db, "anna", "Anna", &hash, dished::db::users::Role::Guest)
+        .await
+        .unwrap();
+    db::plan::wish(db, b, anna).await.unwrap();
+
+    let mon = dished::planning::monday(dished::web::views::today()) + chrono::Duration::days(7);
+    let d = |i: i64| {
+        (mon + chrono::Duration::days(i))
+            .format("%Y-%m-%d")
+            .to_string()
+    };
+    db::plan::add(db, mon, a, None, None).await.unwrap();
+
+    let ctx = tool_json(&call(&s, &token, "get_planning_context", json!({ "week": d(3) })).await);
+    assert_eq!(ctx["week"], d(0));
+    assert_eq!(ctx["days"].as_array().unwrap().len(), 7);
+    assert_eq!(ctx["days"][0]["meals"][0]["title"], "Carbonara");
+    assert_eq!(ctx["free_days"].as_array().unwrap().len(), 6);
+    assert_eq!(ctx["open_wishes"][0]["wished_by"], json!(["Anna"]));
+    let recs = ctx["recommendations"].as_array().unwrap();
+    assert_eq!(
+        recs.len(),
+        1,
+        "planned and draft recipes are left out: {recs:?}"
+    );
+    assert_eq!(recs[0]["title"], "Lasagne");
+    assert!(recs[0]["reasons"][0].as_str().unwrap().contains("Anna"));
+
+    // Everything wrong at once: rejected, nothing stored.
+    let r = call(
+        &s,
+        &token,
+        "propose_week_plan",
+        json!({ "week": d(0), "entries": [
+            { "day": d(7), "recipe_id": b, "reason": "x" },
+            { "day": d(1), "recipe_id": draft },
+            { "day": d(2), "recipe_id": 9999, "servings": 99 },
+            { "day": d(2), "recipe_id": b },
+        ] }),
+    )
+    .await;
+    assert_eq!(r["result"]["isError"], json!(true), "{r}");
+    let msg = r.to_string();
+    for part in [
+        "is not in the week",
+        "is a draft",
+        "does not exist",
+        "between 1 and 50",
+        "only one dinner per day",
+    ] {
+        assert!(msg.contains(part), "{part}: {msg}");
+    }
+    assert!(db::plan::open_proposal(db, mon).await.unwrap().is_none());
+
+    let out = tool_json(
+        &call(
+            &s,
+            &token,
+            "propose_week_plan",
+            json!({ "week": d(0), "note": "Anna wollte Lasagne", "entries": [
+                { "day": d(2), "recipe_id": b, "reason": "Annas Wunsch" },
+                { "day": d(0), "recipe_id": b, "servings": 4 },
+            ] }),
+        )
+        .await,
+    );
+    assert_eq!(out["meals"], 2);
+    assert_eq!(out["days_already_planned"], json!([d(0)]));
+    let url = out["review_url"].as_str().unwrap().to_string();
+    assert!(url.starts_with(&format!("{}/plan/proposals/", s.base)));
+    let ctx = tool_json(&call(&s, &token, "get_planning_context", json!({ "week": d(0) })).await);
+    assert_eq!(ctx["open_proposal"]["meals"], 2);
+
+    // The chef accepts it in the UI.
+    let path = url.trim_start_matches(&s.base).to_string();
+    let r = s
+        .post(&chef, &format!("{path}/accept"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), StatusCode::SEE_OTHER);
+    let entries = db::plan::entries(db, mon, mon + chrono::Duration::days(6))
+        .await
+        .unwrap();
+    assert_eq!(entries.len(), 2);
+    assert!(
+        entries
+            .iter()
+            .any(|e| e.day == d(2) && e.title == "Lasagne")
+    );
+    assert!(
+        db::plan::open_wishes(db).await.unwrap().is_empty(),
+        "wish fulfilled"
+    );
+}

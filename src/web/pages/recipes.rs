@@ -22,7 +22,7 @@ use crate::{
     util::{num, parse_num},
     web::{
         i18n::{Lang, Tr},
-        views::{IngredientLine, ingredient_lines},
+        views::{IngredientLine, ingredient_lines, today},
     },
 };
 
@@ -112,6 +112,18 @@ struct DetailPage {
     r: Full,
     scaler: Scaler,
     steps: Vec<String>,
+    plan: PlanBox,
+}
+
+/// What the plan knows about a recipe: when it was last cooked, when it is
+/// planned next, who wishes it.
+struct PlanBox {
+    last_cooked: String,
+    upcoming: String,
+    wished_by: String,
+    mine: bool,
+    days: Vec<(String, String)>,
+    default_servings: i64,
 }
 
 /// The ingredient list with its servings stepper (also an htmx fragment).
@@ -170,11 +182,30 @@ pub async fn detail(
 ) -> AppResult<Response> {
     let r = visible(&s, &me, id).await?;
     let t = lang.tr();
-    let servings = match servings_param(q.servings.as_deref()) {
-        Some(n) => n,
-        None => db::settings::household(&s.db).await?.default_servings,
+    let household = db::settings::household(&s.db).await?;
+    let servings = servings_param(q.servings.as_deref()).unwrap_or(household.default_servings);
+    let today = today();
+    let (wished, mine) = db::plan::wishes_for(&s.db, id, me.id).await?;
+    let plan = PlanBox {
+        last_cooked: match db::plan::last_cooked(&s.db, id, today.pred_opt().unwrap_or(today))
+            .await?
+        {
+            Some(d) => (t.last_cooked)(&lang.weekday_date(d)),
+            None => t.never_cooked.into(),
+        },
+        upcoming: db::plan::upcoming(&s.db, id, today)
+            .await?
+            .into_iter()
+            .map(|d| lang.weekday_date(d))
+            .collect::<Vec<_>>()
+            .join(", "),
+        wished_by: wished.join(", "),
+        mine,
+        days: super::plan::day_choices(lang, today),
+        default_servings: household.default_servings,
     };
     render(&DetailPage {
+        plan,
         t,
         lang,
         title: r.recipe.title.clone(),

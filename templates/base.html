@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/static/app.css?v={{ crate::web::ASSET_VERSION }}">
   <script src="/static/app.js?v={{ crate::web::ASSET_VERSION }}"></script>
   <script src="/static/htmx.min.js?v={{ crate::web::ASSET_VERSION }}" defer></script>
+  <script src="/static/sse.min.js?v={{ crate::web::ASSET_VERSION }}" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -22,7 +23,9 @@
       <a class="brand" href="/"><img class="brand-logo" src="/static/logo.svg" width="24" height="24" alt="">dished</a>
       {% if let Some(m) = me %}
       <nav class="main">
+        <a href="/plan" {% if nav == "plan" %}class="active"{% endif %}>{{ t.nav_plan }}</a>
         <a href="/recipes" {% if nav == "recipes" %}class="active"{% endif %}>{{ t.nav_recipes }}</a>
+        <a href="/shopping" {% if nav == "shopping" %}class="active"{% endif %}>{{ t.nav_shopping }}</a>
         {% if m.is_chef() %}
         <a href="/import" {% if nav == "import" %}class="active"{% endif %}>{{ t.nav_import }}</a>
         <a href="/users" {% if nav == "users" %}class="active"{% endif %}>{{ t.nav_users }}</a>

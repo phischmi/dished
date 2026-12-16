@@ -17,8 +17,10 @@ use crate::{
 
 mod account;
 mod import;
+pub mod plan;
 mod recipes;
 mod settings;
+mod shopping;
 mod users;
 
 pub fn routes() -> Router<AppState> {
@@ -63,13 +65,28 @@ pub fn routes() -> Router<AppState> {
         .route("/import/review/{id}/approve", post(import::approve))
         .route("/import/review/{id}/skip", post(import::skip))
         .route("/import/review/{id}/merge", post(import::merge))
+        .route("/plan", get(plan::week).post(plan::add))
+        .route("/plan/add", get(plan::add_page))
+        .route("/plan/{id}/delete", post(plan::remove))
+        .route("/plan/proposals/{id}", get(plan::proposal))
+        .route("/plan/proposals/{id}/accept", post(plan::accept))
+        .route("/plan/proposals/{id}/reject", post(plan::reject))
+        .route("/recipes/{id}/wish", post(plan::wish))
+        .route("/recipes/{id}/unwish", post(plan::unwish))
+        .route("/shopping", get(shopping::page).post(shopping::add))
+        .route("/shopping/list", get(shopping::list))
+        .route("/shopping/events", get(shopping::events))
+        .route("/shopping/generate", post(shopping::generate))
+        .route("/shopping/clear", post(shopping::clear))
+        .route("/shopping/{id}/toggle", post(shopping::toggle))
+        .route("/shopping/{id}/delete", post(shopping::delete))
         .route("/account", get(account::page))
         .route("/account/name", post(account::save_name))
 }
 
-/// The start page. For now the recipe library; the weekly plan once it exists.
+/// The start page is the week plan.
 async fn home() -> Redirect {
-    Redirect::to("/recipes")
+    Redirect::to("/plan")
 }
 
 // ---------------------------------------------------------------------------
