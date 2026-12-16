@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Finer app icon: soft light-to-shade gradients on every surface and fading highlights, same shapes, colours and shadow. Light and dark themes as before.
+
 ## 0.3.1
 
 - New app icon in the style of easy-rustic: the plate with leaf and tomato, redrawn with highlight, shadow and light and dark versions.
