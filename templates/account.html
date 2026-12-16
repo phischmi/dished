@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<h1>{{ t.nav_account }}</h1>
+
+<div class="card">
+  <p class="m0">{{ t.signed_in_as }} <strong>{{ user.display_name }}</strong> <span class="muted mono">@{{ user.username }}</span> · <span class="badge{% if user.is_chef() %} accent{% endif %}">{{ (t.role_name)(user.role.clone()) }}</span></p>
+  <form method="post" action="/account/name" class="form-grid align-bottom mt">
+    <div><label for="display_name">{{ t.display_name }}</label><input id="display_name" name="display_name" type="text" value="{{ user.display_name }}" maxlength="60" required><div class="hint">{{ t.display_name_hint }}</div></div>
+    <div><button type="submit">{{ t.save }}</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>{{ t.appearance }}</h2>
+  <div class="form-actions">
+    <button type="button" data-theme-choice="system">{{ t.theme_system }}</button>
+    <button type="button" data-theme-choice="light">{{ t.theme_light }}</button>
+    <button type="button" data-theme-choice="dark">{{ t.theme_dark }}</button>
+    <a class="btn" href="/lang/{{ lang.other().code() }}">{{ t.switch_lang }}</a>
+  </div>
+</div>
+
+<div class="card" id="login">
+  <h2>{{ t.login_section }}</h2>
+  <form method="post" action="/account/password" class="form-grid align-bottom">
+    <input type="text" name="username" value="{{ user.username }}" autocomplete="username" hidden>
+    <div><label for="current">{{ t.current_password }}</label><input id="current" name="current" type="password" required autocomplete="current-password"></div>
+    <div><label for="pw">{{ t.new_login_password }}</label><input id="pw" name="password" type="password" required minlength="{{ min_len }}" autocomplete="new-password"></div>
+    <div><label for="pw2">{{ t.repeat_password }}</label><input id="pw2" name="password2" type="password" required minlength="{{ min_len }}" autocomplete="new-password"></div>
+    <div><button type="submit">{{ t.change_password }}</button></div>
+  </form>
+  <p class="mt">{{ t.active_sessions }}: <strong>{{ sessions }}</strong></p>
+  <form method="post" action="/account/sessions/revoke"><button type="submit">{{ t.logout_others }}</button></form>
+</div>
+{% endblock %}

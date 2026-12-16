@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<div class="page-head"><h1>{{ title }}</h1></div>
+{% if let Some(err) = error %}<div class="alert danger" role="alert">{{ err }}</div>{% endif %}
+
+<form method="post" action="{% if let Some(id) = id %}/recipes/{{ id }}{% else %}/recipes{% endif %}" enctype="multipart/form-data" class="recipe-form" data-busy>
+  <div class="card">
+    <div class="form-grid">
+      <div class="span-2">
+        <label for="title">{{ t.title_label }}</label>
+        <input id="title" name="title" type="text" value="{{ f.title }}" required maxlength="200" {% if f.title.is_empty() %}autofocus{% endif %}>
+      </div>
+      <div>
+        <label for="servings">{{ t.servings }}</label>
+        <input id="servings" name="servings" type="number" min="1" max="50" value="{{ f.servings }}">
+      </div>
+      <div>
+        <label for="status">{{ t.status }}</label>
+        <select id="status" name="status">
+          <option value="published"{% if !f.draft %} selected{% endif %}>{{ t.published }}</option>
+          <option value="draft"{% if f.draft %} selected{% endif %}>{{ t.draft }}</option>
+        </select>
+      </div>
+      <div class="span-2">
+        <label for="tags">{{ t.tags }}</label>
+        <input id="tags" name="tags" type="text" value="{{ f.tags }}">
+        <div class="hint">{{ t.tags_hint }}</div>
+      </div>
+    </div>
+    <div class="form-row mt">
+      <label for="description">{{ t.description }}</label>
+      <textarea id="description" name="description" rows="3">{{ f.description }}</textarea>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>{{ t.ingredients }}</h2>
+    <p class="hint mt-s">{{ t.ingredients_hint }}</p>
+    <div class="ing-rows" id="ing-rows">
+      {% for r in f.rows %}
+      {% let idx = r.index.to_string() %}
+      {% include "_ing_row.html" %}
+      {% endfor %}
+    </div>
+    <template id="ing-row-template">
+      {% let r = template_row %}
+      {% let idx = "__i__" %}
+      {% include "_ing_row.html" %}
+    </template>
+    <div class="form-actions"><button type="button" class="sm" data-add-row="ing-rows">{{ t.ingredient_add }}</button></div>
+    <details class="mt">
+      <summary>{{ t.ingredients_paste }}</summary>
+      <div class="form-row mt-s">
+        <textarea id="ing_text" name="ing_text" rows="5" aria-label="{{ t.ingredients_paste }}"></textarea>
+        <div class="hint">{{ t.ingredients_paste_hint }}</div>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2><label for="steps" class="h2-label">{{ t.steps }}</label></h2>
+    <textarea id="steps" name="steps" rows="8">{{ f.steps }}</textarea>
+    <div class="hint">{{ t.steps_hint }}</div>
+  </div>
+
+  {% if id.is_none() %}
+  <div class="card">
+    <h2>{{ t.photos }}</h2>
+    <input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple data-resize>
+    <div class="hint">{{ t.photos_hint }}</div>
+  </div>
+  {% endif %}
+
+  <div class="form-actions sticky-actions">
+    <button class="primary" type="submit">{{ t.save }}</button>
+    <a class="btn ghost" href="{% if let Some(id) = id %}/recipes/{{ id }}{% else %}/recipes{% endif %}">{{ t.cancel }}</a>
+  </div>
+</form>
+
+{% if let Some(id) = id %}
+<div class="card mt" id="photos">
+  <h2>{{ t.photos }}</h2>
+  {% if images.is_empty() %}
+  <p class="muted">{{ t.no_photos }}</p>
+  {% else %}
+  <div class="photo-grid">
+    {% for img in images %}
+    <figure class="photo-tile">
+      <img src="/images/thumbs/{{ img.thumb }}" alt="" loading="lazy">
+      <figcaption class="form-actions">
+        {% if loop.first %}<span class="badge accent">{{ t.photo_cover }}</span>{% else %}
+        <form method="post" action="/recipes/{{ id }}/photos/{{ img.id }}/cover" class="inline"><button class="sm" type="submit">{{ t.make_cover }}</button></form>
+        {% endif %}
+        <form method="post" action="/recipes/{{ id }}/photos/{{ img.id }}/delete" class="inline" data-confirm="{{ t.photo_delete_confirm }}"><button class="sm danger" type="submit" aria-label="{{ t.delete }}">✕</button></form>
+      </figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <form method="post" action="/recipes/{{ id }}/photos" enctype="multipart/form-data" class="form-actions mt" data-busy>
+    <input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple data-resize required>
+    <button type="submit">{{ t.photos_add }}</button>
+  </form>
+  <p class="hint">{{ t.photos_hint }}</p>
+</div>
+
+<form method="post" action="/recipes/{{ id }}/delete" class="mt" data-confirm="{{ t.recipe_delete_confirm }}">
+  <button class="danger sm" type="submit">{{ t.recipe_delete }}</button>
+</form>
+{% endif %}
+{% endblock %}

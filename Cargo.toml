@@ -1,0 +1,45 @@
+[package]
+name = "dished"
+version = "0.1.0"
+edition = "2024"
+description = "Self-hosted meal planner: recipe library from an Instagram export, weekly dinner plan, wishes and shopping list"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/phischmi/dished"
+publish = false
+
+[dependencies]
+anyhow = "1"
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "password-hash"] }
+askama = "0.16"
+axum = { version = "0.8", features = ["multipart", "macros"] }
+base64 = "0.23"
+chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
+html-escape = "0.3"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+rand = "0.10"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "json"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite-bundled", "macros", "migrate"] }
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.7", features = ["trace", "limit", "set-header"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+url = "2"
+
+[dev-dependencies]
+tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
+
+[profile.release]
+# Optimise for size: the app does little computing, and a small image suits
+# the NAS.
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<h1>{{ t.nav_settings }}</h1>
+<div class="card">
+  <h2>{{ t.household }}</h2>
+  <form method="post" action="/settings">
+    <div class="form-row">
+      <label for="default_servings">{{ t.default_servings }}</label>
+      <input id="default_servings" name="default_servings" type="number" min="1" max="50" value="{{ h.default_servings }}" class="w-auto">
+      <div class="hint">{{ t.default_servings_hint }}</div>
+    </div>
+    <div class="form-row">
+      <label for="staples">{{ t.staples }}</label>
+      <textarea id="staples" name="staples" rows="3">{{ h.staples.join(", ") }}</textarea>
+      <div class="hint">{{ t.staples_hint }}</div>
+    </div>
+    <div class="form-actions"><button class="primary" type="submit">{{ t.save }}</button></div>
+  </form>
+</div>
+{% endblock %}

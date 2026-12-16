@@ -1,0 +1,12 @@
+<div class="ing-row">
+  <input name="ing_qty_{{ idx }}" type="text" inputmode="decimal" value="{{ r.qty }}" aria-label="{{ t.quantity }}" placeholder="{{ t.quantity }}" class="ing-qty">
+  <select name="ing_unit_{{ idx }}" aria-label="{{ t.unit }}" class="ing-unit">
+    {% for o in r.units %}<option value="{{ o.code }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+  </select>
+  <input name="ing_name_{{ idx }}" type="text" value="{{ r.name }}" aria-label="{{ t.name }}" placeholder="{{ t.name }}" class="ing-name" maxlength="120">
+  <input name="ing_note_{{ idx }}" type="text" value="{{ r.note }}" aria-label="{{ t.note }}" placeholder="{{ t.note }}" class="ing-note" maxlength="200">
+  <select name="ing_cat_{{ idx }}" aria-label="{{ t.category }}" class="ing-cat">
+    {% for o in r.categories %}<option value="{{ o.code }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+  </select>
+  <label class="check ing-staple" title="{{ t.staple_hint }}"><input type="checkbox" name="ing_staple_{{ idx }}" value="1"{% if r.staple %} checked{% endif %}> {{ t.staple }}</label>
+</div>

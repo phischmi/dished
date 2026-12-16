@@ -1,0 +1,44 @@
+# dished behind Traefik v3.
+#
+# Requirements:
+#   - an external Docker network that Traefik is attached to (here: "proxy")
+#   - a .env file with at least DISHED_HOST (see .env.example)
+#
+# First start: open https://<DISHED_HOST> and create the first chef account with the setup
+# code from the log:  docker compose logs dished | grep -i setup
+
+services:
+  dished:
+    # Release image from GitHub Container Registry.
+    # :latest = newest release, :X.Y.Z = a fixed release.
+    image: ghcr.io/phischmi/dished:latest
+    # To build it yourself instead:
+    #   image: dished:latest
+    #   build: { context: ., platforms: [linux/amd64] }
+    container_name: dished
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DISHED_PUBLIC_URL: https://${DISHED_HOST}
+    volumes:
+      - dished-data:/data
+      # Or a bind mount (the directory must belong to UID 65532, or set `user:`):
+      # - /srv/dished:/data
+    # user: "1000:1000"
+    networks:
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.services.dished.loadbalancer.server.port=8080
+      - traefik.http.routers.dished.rule=Host(`${DISHED_HOST}`)
+      - traefik.http.routers.dished.entrypoints=websecure
+      - traefik.http.routers.dished.tls=true
+      - traefik.http.routers.dished.service=dished
+
+volumes:
+  dished-data:
+
+networks:
+  proxy:
+    external: true

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<div class="page-head">
+  <h1>{{ t.nav_recipes }} <span class="muted count">{{ (t.recipe_count)(total.clone()) }}</span></h1>
+  {% if let Some(m) = me %}{% if m.is_chef() %}
+  <div class="form-actions">
+    <a class="btn primary" href="/recipes/new">{{ t.recipe_new }}</a>
+  </div>
+  {% endif %}{% endif %}
+</div>
+<form method="get" action="/recipes" class="search-row">
+  <input type="search" name="q" value="{{ q }}" placeholder="{{ t.search_recipes }}" aria-label="{{ t.search_recipes }}">
+  {% if !tag.is_empty() %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+  {% if let Some(m) = me %}{% if m.is_chef() %}
+  <label class="check"><input type="checkbox" name="drafts" value="1" {% if drafts %}checked{% endif %} data-auto-submit> {{ t.show_drafts }}</label>
+  {% endif %}{% endif %}
+</form>
+{% if !tags.is_empty() %}
+<nav class="tag-bar" aria-label="{{ t.tags }}">
+  <a class="tag{% if tag.is_empty() %} active{% endif %}" href="/recipes?q={{ q|urlencode }}{% if drafts %}&amp;drafts=1{% endif %}">{{ t.all_tags }}</a>
+  {% for (name, n) in tags %}
+  <a class="tag{% if tag.as_str() == name.as_str() %} active{% endif %}" href="/recipes?tag={{ name|urlencode }}&amp;q={{ q|urlencode }}{% if drafts %}&amp;drafts=1{% endif %}">{{ name }} <span class="tag-n">{{ n }}</span></a>
+  {% endfor %}
+</nav>
+{% endif %}
+{% if cards.is_empty() %}
+<div class="card empty"><p>{% if total == 0 %}{{ t.no_recipes }}{% else %}{{ t.no_recipes_found }}{% endif %}</p></div>
+{% else %}
+<div class="recipe-grid">
+  {% for c in cards %}
+  <a class="recipe-card" href="/recipes/{{ c.id }}">
+    {% if let Some(th) = c.thumb %}
+    <span class="recipe-photo"><img src="/images/thumbs/{{ th }}" alt="" loading="lazy"></span>
+    {% else %}
+    <span class="recipe-photo placeholder" aria-hidden="true"><img src="/static/logo.svg" alt=""></span>
+    {% endif %}
+    <span class="recipe-body">
+      <span class="recipe-title">{{ c.title }}</span>
+      <span class="chips">
+        {% if c.status == "draft" %}<span class="badge warn">{{ t.draft }}</span>{% endif %}
+        {% for tg in c.tag_list() %}<span class="badge">{{ tg }}</span>{% endfor %}
+      </span>
+    </span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

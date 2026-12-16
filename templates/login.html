@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="narrow login">
+  <div class="card">
+    <h1>{{ title }}</h1>
+    {% if let Some(err) = error %}<div class="alert danger" role="alert">{{ err }}</div>{% endif %}
+    {% if setup %}
+    <p>{{ t.setup_intro }}</p>
+    <form method="post" action="/setup">
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="form-row">
+        <label for="code">{{ t.setup_code }}</label>
+        <input id="code" name="code" type="text" required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" class="mono">
+        <div class="hint">{{ t.setup_code_hint }}</div>
+      </div>
+      <div class="form-row">
+        <label for="username">{{ t.username }}</label>
+        <input id="username" name="username" type="text" required maxlength="40" value="{{ username }}" autocomplete="username" autocapitalize="none" spellcheck="false">
+        <div class="hint">{{ t.username_hint }}</div>
+      </div>
+      <div class="form-row">
+        <label for="display_name">{{ t.display_name }}</label>
+        <input id="display_name" name="display_name" type="text" maxlength="60" value="{{ display_name }}" autocomplete="given-name">
+        <div class="hint">{{ t.display_name_hint }}</div>
+      </div>
+      <div class="form-row">
+        <label for="password">{{ t.new_login_password }}</label>
+        <input id="password" name="password" type="password" required minlength="{{ min_len }}" autocomplete="new-password">
+      </div>
+      <div class="form-row">
+        <label for="password2">{{ t.repeat_password }}</label>
+        <input id="password2" name="password2" type="password" required minlength="{{ min_len }}" autocomplete="new-password">
+      </div>
+      <div class="form-actions"><button class="primary" type="submit">{{ t.setup_button }}</button></div>
+    </form>
+    {% else %}
+    <form method="post" action="/login">
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="form-row">
+        <label for="username">{{ t.username }}</label>
+        <input id="username" name="username" type="text" required value="{{ username }}" {% if username.is_empty() %}autofocus{% endif %} autocomplete="username" autocapitalize="none" spellcheck="false">
+      </div>
+      <div class="form-row">
+        <label for="password">{{ t.password }}</label>
+        <input id="password" name="password" type="password" required {% if !username.is_empty() %}autofocus{% endif %} autocomplete="current-password">
+      </div>
+      <div class="form-actions"><button class="primary" type="submit">{{ t.login_button }}</button></div>
+    </form>
+    <p class="hint">{{ t.forgot_password_hint }}</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<article class="recipe">
+  {% if !r.images.is_empty() %}
+  <div class="gallery{% if r.images.len() == 1 %} single{% endif %}">
+    {% for img in r.images %}
+    <a class="gallery-item" href="/images/{{ img.file }}" target="_blank" rel="noopener"><img src="/images/{{ img.file }}" alt="{{ r.recipe.title }}" {% if loop.index > 1 %}loading="lazy"{% endif %}></a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="page-head">
+    <div>
+      <h1>{{ r.recipe.title }}</h1>
+      <div class="chips">
+        {% if r.recipe.is_draft() %}<span class="badge warn">{{ t.draft }}</span>{% endif %}
+        {% for tg in r.tags %}<a class="badge" href="/recipes?tag={{ tg|urlencode }}">{{ tg }}</a>{% endfor %}
+      </div>
+    </div>
+    {% if let Some(m) = me %}{% if m.is_chef() %}
+    <div class="form-actions">
+      <a class="btn" href="/recipes/{{ r.recipe.id }}/edit">{{ t.edit }}</a>
+    </div>
+    {% endif %}{% endif %}
+  </div>
+
+  {% if !r.recipe.description.is_empty() %}<p class="pre lead">{{ r.recipe.description }}</p>{% endif %}
+
+  <p class="muted small meta">
+    {{ (t.servings_count)(r.recipe.servings.clone()) }}
+    {% if r.recipe.source == "instagram" %}
+    · {{ t.from_instagram }}{% if let Some(ts) = r.recipe.posted_at %} · {{ (t.posted_on)(lang.datetime(ts.clone()).as_str()) }}{% endif %}
+    {% if let Some(u) = r.recipe.source_url %} · <a href="{{ u }}" rel="noopener noreferrer" target="_blank">{{ t.on_instagram }}</a>{% endif %}
+    {% endif %}
+  </p>
+
+  <div class="recipe-cols">
+    {{ scaler|safe }}
+    <section class="card steps">
+      <h2>{{ t.steps }}</h2>
+      {% if steps.is_empty() %}
+      <p class="muted">{{ t.no_steps }}</p>
+      {% else %}
+      <ol class="step-list">
+        {% for st in steps %}<li>{{ st }}</li>{% endfor %}
+      </ol>
+      {% endif %}
+    </section>
+  </div>
+</article>
+{% endblock %}

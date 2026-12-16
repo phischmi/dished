@@ -1,0 +1,22 @@
+<section id="ingredients" class="card ingredients">
+  <div class="page-head mb-s">
+    <h2 class="m0">{{ t.ingredients }}</h2>
+    <div class="scaler" role="group" aria-label="{{ t.servings }}">
+      <a class="btn sm step" href="/recipes/{{ id }}?servings={{ servings - 1 }}" hx-get="/recipes/{{ id }}/ingredients?servings={{ servings - 1 }}" hx-target="#ingredients" hx-swap="outerHTML" aria-label="{{ t.less }}" {% if servings <= 1 %}aria-disabled="true"{% endif %}>−</a>
+      <span class="scaler-value">{{ (t.servings_count)(servings.clone()) }}</span>
+      <a class="btn sm step" href="/recipes/{{ id }}?servings={{ servings + 1 }}" hx-get="/recipes/{{ id }}/ingredients?servings={{ servings + 1 }}" hx-target="#ingredients" hx-swap="outerHTML" aria-label="{{ t.more }}">+</a>
+    </div>
+  </div>
+  {% if lines.is_empty() %}
+  <p class="muted">{{ t.no_ingredients }}</p>
+  {% else %}
+  <ul class="ingredient-list">
+    {% for l in lines %}
+    <li{% if l.staple %} class="staple" title="{{ t.staple }}"{% endif %}>
+      <span class="amount">{{ l.amount }}</span>
+      <span class="what">{{ l.name }}{% if !l.note.is_empty() %} <span class="muted">({{ l.note }})</span>{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>

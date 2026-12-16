@@ -1,0 +1,168 @@
+//! Server-rendered UI pages (askama + htmx).
+
+use askama::Template;
+use axum::{
+    Router,
+    extract::{Multipart, Path, State},
+    http::{StatusCode, header},
+    response::{Html, IntoResponse, Redirect, Response},
+    routing::{get, post},
+};
+use serde::Deserialize;
+
+use crate::{
+    app::AppState,
+    error::{AppError, AppResult},
+};
+
+mod account;
+mod recipes;
+mod settings;
+mod users;
+
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/", get(home))
+        .route("/recipes", get(recipes::list).post(recipes::create))
+        .route("/recipes/new", get(recipes::new_form))
+        .route("/recipes/{id}", get(recipes::detail).post(recipes::update))
+        .route("/recipes/{id}/edit", get(recipes::edit_form))
+        .route(
+            "/recipes/{id}/ingredients",
+            get(recipes::ingredients_fragment),
+        )
+        .route("/recipes/{id}/delete", post(recipes::delete))
+        .route("/recipes/{id}/photos", post(recipes::add_photos))
+        .route(
+            "/recipes/{id}/photos/{image}/delete",
+            post(recipes::delete_photo),
+        )
+        .route(
+            "/recipes/{id}/photos/{image}/cover",
+            post(recipes::cover_photo),
+        )
+        .route("/images/{name}", get(image))
+        .route("/images/thumbs/{name}", get(thumb))
+        .route("/users", get(users::page).post(users::create))
+        .route("/users/{id}", post(users::update))
+        .route("/users/{id}/password", post(users::set_password))
+        .route("/users/{id}/active", post(users::set_active))
+        .route("/settings", get(settings::page).post(settings::save))
+        .route("/account", get(account::page))
+        .route("/account/name", post(account::save_name))
+}
+
+/// The start page. For now the recipe library; the weekly plan once it exists.
+async fn home() -> Redirect {
+    Redirect::to("/recipes")
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+
+fn render<T: Template>(t: &T) -> AppResult<Response> {
+    Ok(Html(t.render()?).into_response())
+}
+
+/// One-shot message passed via query string after a redirect.
+#[derive(Debug, Default, Deserialize)]
+pub struct Flash {
+    ok: Option<String>,
+    err: Option<String>,
+}
+
+pub(crate) fn redirect_ok(path: &str, msg: &str) -> Response {
+    redirect_msg(path, "ok", msg)
+}
+
+pub(crate) fn redirect_err(path: &str, msg: &str) -> Response {
+    redirect_msg(path, "err", msg)
+}
+
+fn redirect_msg(path: &str, kind: &str, msg: &str) -> Response {
+    let q: String = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair(kind, msg)
+        .finish();
+    // The query goes before a #fragment, else the browser drops it.
+    let (path, frag) = match path.split_once('#') {
+        Some((p, f)) => (p, format!("#{f}")),
+        None => (path, String::new()),
+    };
+    let sep = if path.contains('?') { '&' } else { '?' };
+    Redirect::to(&format!("{path}{sep}{q}{frag}")).into_response()
+}
+
+/// The fields of a multipart form: text fields in order, and files.
+#[derive(Debug, Default)]
+pub struct Fields {
+    pub text: Vec<(String, String)>,
+    /// Non-empty files of the field `photos` (or `photo`).
+    pub photos: Vec<Vec<u8>>,
+}
+
+impl Fields {
+    pub async fn read(mut m: Multipart) -> AppResult<Fields> {
+        let mut f = Fields::default();
+        while let Some(field) = m
+            .next_field()
+            .await
+            .map_err(|e| AppError::BadRequest(e.to_string()))?
+        {
+            let name = field.name().unwrap_or_default().to_string();
+            let is_file = field.file_name().is_some();
+            let bytes = field
+                .bytes()
+                .await
+                .map_err(|e| AppError::BadRequest(e.to_string()))?;
+            if is_file {
+                if matches!(name.as_str(), "photos" | "photo") && !bytes.is_empty() {
+                    f.photos.push(bytes.to_vec());
+                }
+            } else {
+                f.text
+                    .push((name, String::from_utf8_lossy(&bytes).into_owned()));
+            }
+        }
+        Ok(f)
+    }
+
+    /// First value of a field, trimmed; empty if missing.
+    pub fn get(&self, name: &str) -> &str {
+        self.text
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.trim())
+            .unwrap_or("")
+    }
+}
+
+fn image_response(bytes: Vec<u8>, mime: &'static str) -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, mime),
+            // Names are random and never reused.
+            (
+                header::CACHE_CONTROL,
+                "private, max-age=31536000, immutable",
+            ),
+        ],
+        bytes,
+    )
+        .into_response()
+}
+
+/// `GET /images/{name}`: a recipe photo (behind the login).
+async fn image(State(s): State<AppState>, Path(name): Path<String>) -> Response {
+    match s.images.load(&name).await {
+        Some((bytes, fmt)) => image_response(bytes, fmt.mime()),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+/// `GET /images/thumbs/{name}`: a thumbnail (always JPEG).
+async fn thumb(State(s): State<AppState>, Path(name): Path<String>) -> Response {
+    match s.images.load_thumb(&name).await {
+        Some(bytes) => image_response(bytes, "image/jpeg"),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
