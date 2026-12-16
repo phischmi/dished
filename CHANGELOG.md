@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- New app icon in the style of easy-rustic: the plate with leaf and tomato, redrawn with highlight, shadow and light and dark versions.
+- The logo in the top bar follows the app's theme switch, not only the system theme.
+
 ## 0.3.0
 
 Week plan, wishes and the shopping list.
