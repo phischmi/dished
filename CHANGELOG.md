@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.4
+
+- Login page: the app name sits next to the logo, in the font of the top bar name, as in easy-rustic.
+- README shows the app logo at the top.
+
 ## 0.3.3
 
 - The login page looks like easy-rustic's: no top bar, the card centred on the page with the app logo above the title.

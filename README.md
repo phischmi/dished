@@ -1,3 +1,5 @@
+<img src="static/logo.svg" alt="" width="72" align="right">
+
 # dished
 
 Self-hosted meal planner for a household: a recipe library (seeded from an
