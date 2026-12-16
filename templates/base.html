@@ -24,6 +24,7 @@
       <nav class="main">
         <a href="/recipes" {% if nav == "recipes" %}class="active"{% endif %}>{{ t.nav_recipes }}</a>
         {% if m.is_chef() %}
+        <a href="/import" {% if nav == "import" %}class="active"{% endif %}>{{ t.nav_import }}</a>
         <a href="/users" {% if nav == "users" %}class="active"{% endif %}>{{ t.nav_users }}</a>
         <a href="/settings" {% if nav == "settings" %}class="active"{% endif %}>{{ t.nav_settings }}</a>
         {% endif %}

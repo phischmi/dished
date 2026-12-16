@@ -41,7 +41,7 @@ impl TestEnv {
     }
 
     pub fn app(&self) -> axum::Router {
-        dished::web::router(self.state())
+        dished::web::router(self.state(), tokio_util::sync::CancellationToken::new())
     }
 
     /// Create a user directly and sign them in.

@@ -1,4 +1,4 @@
-//! HTTP routing: UI, photos, health, static assets.
+//! HTTP routing: UI, photos, MCP with OAuth, health, static assets.
 //!
 //! The UI rejects cross-site form posts (`Sec-Fetch-Site` / `Origin` check)
 //! and sends a strict CSP plus `X-Frame-Options: DENY`.
@@ -15,9 +15,12 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
-use tower_http::{set_header::SetResponseHeaderLayer, trace::TraceLayer};
+use tokio_util::sync::CancellationToken;
+use tower_http::{
+    limit::RequestBodyLimitLayer, set_header::SetResponseHeaderLayer, trace::TraceLayer,
+};
 
-use crate::{app::AppState, auth};
+use crate::{app::AppState, auth, mcp};
 
 /// Cache-busting token for static assets.
 pub const ASSET_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -30,8 +33,38 @@ pub const SOURCE_URL: &str = env!("CARGO_PKG_REPOSITORY");
 /// Request body limit for the UI: a recipe form with several photos.
 const BODY_LIMIT: usize = 8 * crate::images::MAX_BYTES;
 
-pub fn router(state: AppState) -> Router {
+pub fn router(state: AppState, shutdown: CancellationToken) -> Router {
+    // Machine-facing endpoints, called by Claude's backend. They check their
+    // own credentials and need no UI sign-in.
+    let mcp_routes = Router::new()
+        .nest_service("/mcp", mcp::service(state.clone(), shutdown))
+        .layer(RequestBodyLimitLayer::new(4 * 1024 * 1024))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth::require_bearer,
+        ));
+    let oauth_public = Router::new()
+        .route(
+            "/.well-known/oauth-protected-resource",
+            get(auth::oauth::protected_resource),
+        )
+        .route(
+            "/.well-known/oauth-protected-resource/mcp",
+            get(auth::oauth::protected_resource),
+        )
+        .route(
+            "/.well-known/oauth-authorization-server",
+            get(auth::oauth::authorization_server),
+        )
+        .route("/oauth/register", post(auth::oauth::register))
+        .route("/oauth/token", post(auth::oauth::token))
+        .layer(RequestBodyLimitLayer::new(64 * 1024));
+
     let protected = pages::routes()
+        .route(
+            "/oauth/authorize",
+            get(auth::oauth::authorize_get).post(auth::oauth::authorize_post),
+        )
         .route("/account/password", post(auth::change_password))
         .route("/account/sessions/revoke", post(auth::revoke_sessions))
         .layer(middleware::from_fn_with_state(
@@ -54,7 +87,7 @@ pub fn router(state: AppState) -> Router {
             header::CONTENT_SECURITY_POLICY,
             HeaderValue::from_static(
                 "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; \
-                 frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
+                 frame-ancestors 'none'; form-action 'self' https:; base-uri 'none'",
             ),
         ))
         .layer(SetResponseHeaderLayer::overriding(
@@ -63,6 +96,8 @@ pub fn router(state: AppState) -> Router {
         ));
 
     Router::new()
+        .merge(mcp_routes)
+        .merge(oauth_public)
         .merge(ui)
         .route("/healthz", get(healthz))
         .route("/static/{file}", get(static_file))

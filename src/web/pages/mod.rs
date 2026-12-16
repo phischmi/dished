@@ -3,7 +3,7 @@
 use askama::Template;
 use axum::{
     Router,
-    extract::{Multipart, Path, State},
+    extract::{DefaultBodyLimit, Multipart, Path, State},
     http::{StatusCode, header},
     response::{Html, IntoResponse, Redirect, Response},
     routing::{get, post},
@@ -16,6 +16,7 @@ use crate::{
 };
 
 mod account;
+mod import;
 mod recipes;
 mod settings;
 mod users;
@@ -48,6 +49,20 @@ pub fn routes() -> Router<AppState> {
         .route("/users/{id}/password", post(users::set_password))
         .route("/users/{id}/active", post(users::set_active))
         .route("/settings", get(settings::page).post(settings::save))
+        .route("/settings/clients/revoke", post(settings::revoke_client))
+        .route("/import", get(import::page))
+        .route("/import/status", get(import::status))
+        .route(
+            "/import/upload",
+            // Exports are large: the handler streams them to disk and
+            // enforces DISHED_IMPORT_MAX_MB itself.
+            post(import::upload).layer(DefaultBodyLimit::disable()),
+        )
+        .route("/import/folder", post(import::from_folder))
+        .route("/import/review", get(import::review))
+        .route("/import/review/{id}/approve", post(import::approve))
+        .route("/import/review/{id}/skip", post(import::skip))
+        .route("/import/review/{id}/merge", post(import::merge))
         .route("/account", get(account::page))
         .route("/account/name", post(account::save_name))
 }

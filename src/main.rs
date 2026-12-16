@@ -2,12 +2,13 @@ use std::{sync::Arc, time::Duration};
 
 use anyhow::{Context, Result};
 use dished::{app::AppState, config::Config, db, web};
+use tokio_util::sync::CancellationToken;
 use tracing::info;
 use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 
 fn init_logging(json: bool) {
     let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info,tower_http=info,sqlx=warn"));
+        .unwrap_or_else(|_| EnvFilter::new("info,tower_http=info,sqlx=warn,rmcp=warn"));
     let registry = tracing_subscriber::registry().with(filter);
     if json {
         registry
@@ -94,13 +95,39 @@ async fn serve() -> Result<()> {
         state.login.setup_code(&cfg.base());
     }
 
-    let app = web::router(state);
+    tokio::fs::create_dir_all(cfg.import_dir().join(".uploads"))
+        .await
+        .ok();
+    // Leftovers of uploads interrupted by a restart.
+    if let Ok(mut rd) = tokio::fs::read_dir(cfg.import_dir().join(".uploads")).await {
+        while let Ok(Some(e)) = rd.next_entry().await {
+            let _ = tokio::fs::remove_file(e.path()).await;
+        }
+    }
+    {
+        let db = state.db.clone();
+        tokio::spawn(async move {
+            loop {
+                if let Err(e) = db::oauth::prune(&db).await {
+                    tracing::warn!(error = ?e, "pruning OAuth tokens failed");
+                }
+                tokio::time::sleep(Duration::from_secs(6 * 3600)).await;
+            }
+        });
+    }
+
+    let shutdown = CancellationToken::new();
+    let app = web::router(state, shutdown.clone());
     let listener = tokio::net::TcpListener::bind(cfg.bind)
         .await
         .with_context(|| format!("binding {}", cfg.bind))?;
     info!(addr = %cfg.bind, "listening");
     axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(async move {
+            shutdown_signal().await;
+            // Ends open MCP streams so the server can stop.
+            shutdown.cancel();
+        })
         .await?;
     info!("bye");
     Ok(())

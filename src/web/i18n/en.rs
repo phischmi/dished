@@ -139,6 +139,72 @@ pub static TR: Tr = Tr {
     ago_now: "just now",
     ago_never: "never",
 
+    nav_import: "Import",
+    consent_failed: "Cannot connect",
+    consent_retry: "Start the connection again in the client (e.g. claude.ai → connector).",
+    consent_title: "Allow access?",
+    consent_wants: "wants to access dished.",
+    consent_scope: "It can then read recipes and imported Instagram posts and create recipe drafts for a chef to review. It cannot change users or settings.",
+    consent_redirect: "Redirects to",
+    allow: "Allow",
+    deny: "Deny",
+    consent_revoke_hint: "You can disconnect clients at any time under",
+    oauth_client_id_missing: "client_id is missing.",
+    oauth_redirect_uri_missing: "redirect_uri is missing.",
+    oauth_client_metadata: "Client metadata",
+    oauth_unknown_client: "Unknown client. Please add the connector again.",
+    oauth_redirect_uri_not_registered: "redirect_uri is not registered for this client.",
+    oauth_unnamed_client: "Unnamed client",
+    oauth_request_expired: "The request has expired. Please start the connection again.",
+    mcp_section: "Claude connection (MCP)",
+    mcp_url_intro: "Server URL for claude.ai (Settings → Connectors → Add custom connector):",
+    mcp_auth_hint: "Authentication via OAuth: when connecting, dished's consent page opens. Sign in there as a chef and allow the access.",
+    mcp_static_token_active: "A static token (DISHED_MCP_TOKEN) is active as well.",
+    connected_clients: "Connected clients",
+    no_clients: "No client connected yet.",
+    disconnect: "Disconnect",
+    disconnect_confirm: "Disconnect this client? It has to be connected again afterwards.",
+    client_revoked: "Client disconnected. Its tokens are invalid now.",
+    import_export: "Instagram export",
+    import_intro: "Request your information from Instagram in JSON format (Accounts Center → Your information and permissions → Download your information) and upload the ZIP file here. Every new post is stored with its photos; posts imported before are skipped, so a newer export can simply be imported again.",
+    import_upload: "ZIP file",
+    import_upload_button: "Upload and import",
+    import_upload_missing: "Choose a ZIP file first.",
+    import_upload_broken: "The upload was interrupted. Please try again.",
+    import_folder: "Import folder",
+    import_folder_empty: "The folder is empty.",
+    import_start: "Import",
+    import_started: "Import started.",
+    import_running: "Import is running …",
+    import_finished: "Last import finished.",
+    import_already_running: "An import is already running.",
+    import_failed_unreadable: "The export could not be read:",
+    import_failed_no_posts: "No posts found. Was the export requested in JSON format (not HTML)?",
+    import_problems: "Problems",
+    import_posts_title: "Imported posts",
+    import_count_total: "All posts",
+    import_count_pending: "Waiting for Claude",
+    import_count_drafted: "Drafts to review",
+    import_count_approved: "Approved",
+    import_count_merged: "Merged",
+    import_count_not_recipe: "Not a recipe",
+    import_count_skipped: "Discarded",
+    import_assistant: "Read with Claude",
+    import_assistant_steps: "dished has no AI of its own. Connect Claude to dished (see Claude connection) and ask it to read the waiting posts, e.g. “Read the new Instagram posts in dished”. Claude turns the captions into recipe drafts, which then wait here for review.",
+    review_title: "Review drafts",
+    review_intro: "Drafts Claude made from your posts. Approve them, edit them first, discard them, or merge a draft into a similar recipe (its photos are added there).",
+    review_empty: "No drafts waiting for review.",
+    review_more: "Show more",
+    review_approved: "Recipe approved.",
+    review_skipped: "Draft discarded.",
+    review_merged: "Draft merged; its photos were added.",
+    approve: "Approve",
+    skip: "Discard",
+    skip_confirm: "Discard this draft and its photos?",
+    merge_into: "Merge into",
+    possible_duplicates: "Similar recipes",
+    caption: "Instagram text",
+
     role_name: |r| match r {
         Role::Chef => "Head chef",
         Role::Guest => "Guest",
@@ -262,5 +328,66 @@ pub static TR: Tr = Tr {
         } else {
             format!("{count} days ago")
         }
+    },
+    oauth_redirect_not_allowed: |uri| {
+        format!("The redirect address {uri} is not allowed (DISHED_OAUTH_REDIRECT_URIS).")
+    },
+    granted_by: |name| format!("allowed by {name}"),
+    import_upload_hint: |mb| {
+        format!("Up to {mb} MB. Very large exports can go into the import folder instead.")
+    },
+    import_upload_too_large: |mb| {
+        format!("The file is larger than {mb} MB. Put it into the import folder instead.")
+    },
+    import_folder_hint: |path| {
+        format!(
+            "ZIP files and unpacked exports in {path} on the server (in Docker: the import folder of the data volume)."
+        )
+    },
+    import_progress: |seen, new, known| {
+        let posts = if seen == 1 {
+            "1 post read".to_string()
+        } else {
+            format!("{seen} posts read")
+        };
+        format!("{posts}: {new} new, {known} imported before.")
+    },
+    import_media: |photos, videos, failed| {
+        let p = if photos == 1 {
+            "1 photo".to_string()
+        } else {
+            format!("{photos} photos")
+        };
+        let v = if videos == 1 {
+            "1 video".to_string()
+        } else {
+            format!("{videos} videos")
+        };
+        format!("{p} imported, {v} skipped, {failed} not readable.")
+    },
+    review_open: |n| {
+        if n == 1 {
+            "Review 1 draft".into()
+        } else {
+            format!("Review {n} drafts")
+        }
+    },
+    review_counts: |ingredients, steps, photos| {
+        let i = if ingredients == 1 {
+            "1 ingredient".to_string()
+        } else {
+            format!("{ingredients} ingredients")
+        };
+        let s = if steps == 1 {
+            "1 step".to_string()
+        } else {
+            format!("{steps} steps")
+        };
+        let p = if photos == 1 {
+            "1 photo".to_string()
+        } else {
+            format!("{photos} photos")
+        };
+        format!("{i} · {s} · {p}")
     },
 };

@@ -18,4 +18,33 @@
     <div class="form-actions"><button class="primary" type="submit">{{ t.save }}</button></div>
   </form>
 </div>
+<div class="card" id="mcp">
+  <h2>{{ t.mcp_section }}</h2>
+  <p>{{ t.mcp_url_intro }}</p>
+  <p><code class="break copyable">{{ mcp_url }}</code></p>
+  <p class="muted small">{{ t.mcp_auth_hint }}</p>
+  {% if static_token %}<p class="muted small">{{ t.mcp_static_token_active }}</p>{% endif %}
+  <h3>{{ t.connected_clients }}</h3>
+  {% if clients.is_empty() %}
+  <p class="muted">{{ t.no_clients }}</p>
+  {% else %}
+  <ul class="plain-list">
+    {% for c in clients %}
+    <li class="row-between">
+      <span>
+        <strong>{{ c.client_name.as_deref().unwrap_or(t.oauth_unnamed_client) }}</strong>
+        <span class="muted small">
+          {% if let Some(g) = c.granted_by %}· {{ (t.granted_by)(g) }}{% endif %}
+          · {{ lang.opt_datetime(c.last_used_at.clone()) }}
+        </span>
+      </span>
+      <form method="post" action="/settings/clients/revoke" data-confirm="{{ t.disconnect_confirm }}">
+        <input type="hidden" name="client_id" value="{{ c.client_id }}">
+        <button type="submit" class="danger">{{ t.disconnect }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
 {% endblock %}

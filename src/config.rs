@@ -1,6 +1,6 @@
 //! Configuration from environment variables (`DISHED_*`).
 
-use std::{env, net::SocketAddr, path::PathBuf};
+use std::{env, net::SocketAddr, path::PathBuf, time::Duration};
 
 use anyhow::{Result, bail};
 use url::Url;
@@ -15,6 +15,16 @@ pub struct Config {
     pub log_json: bool,
     /// Time zone for dates in the UI and for "today" in the plan.
     pub timezone: chrono_tz::Tz,
+    /// Optional static bearer token accepted on `/mcp` in addition to OAuth.
+    pub mcp_static_token: Option<Secret>,
+    /// Allowed OAuth redirect URIs (exact match).
+    pub oauth_redirect_uris: Vec<String>,
+    /// Additionally allow loopback redirect URIs (e.g. Claude Code).
+    pub oauth_allow_loopback: bool,
+    pub access_token_ttl: Duration,
+    pub refresh_token_ttl: Duration,
+    /// Largest Instagram export accepted by the browser upload.
+    pub import_max_bytes: u64,
 }
 
 /// A credential that never shows up in `Debug` output or logs.
@@ -66,6 +76,21 @@ impl Config {
             Some(other) => bail!("invalid DISHED_LOG_FORMAT {other:?} (json or pretty)"),
         };
         let timezone: chrono_tz::Tz = parse_var("DISHED_TIMEZONE", chrono_tz::Europe::Berlin)?;
+        let mcp_static_token = var("DISHED_MCP_TOKEN");
+        if let Some(t) = &mcp_static_token
+            && t.len() < 32
+        {
+            bail!("DISHED_MCP_TOKEN must be at least 32 characters long");
+        }
+        let oauth_redirect_uris = var("DISHED_OAUTH_REDIRECT_URIS")
+            .unwrap_or_else(|| {
+                "https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback"
+                    .into()
+            })
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
         Ok(Self {
             bind,
             data_dir,
@@ -73,6 +98,14 @@ impl Config {
             public_url,
             log_json,
             timezone,
+            mcp_static_token: mcp_static_token.map(Secret),
+            oauth_redirect_uris,
+            oauth_allow_loopback: parse_var("DISHED_OAUTH_ALLOW_LOOPBACK", false)?,
+            access_token_ttl: Duration::from_secs(parse_var("DISHED_ACCESS_TOKEN_TTL_SECS", 3600)?),
+            refresh_token_ttl: Duration::from_secs(
+                parse_var::<u64>("DISHED_REFRESH_TOKEN_TTL_DAYS", 180)? * 86_400,
+            ),
+            import_max_bytes: parse_var::<u64>("DISHED_IMPORT_MAX_MB", 4096)? * 1024 * 1024,
         })
     }
 
@@ -85,6 +118,12 @@ impl Config {
             public_url: Url::parse("http://localhost:8080").unwrap(),
             log_json: false,
             timezone: chrono_tz::Europe::Berlin,
+            mcp_static_token: None,
+            oauth_redirect_uris: vec!["https://claude.ai/api/mcp/auth_callback".into()],
+            oauth_allow_loopback: false,
+            access_token_ttl: Duration::from_secs(3600),
+            refresh_token_ttl: Duration::from_secs(180 * 86_400),
+            import_max_bytes: 64 * 1024 * 1024,
         }
     }
 
@@ -101,5 +140,32 @@ impl Config {
     /// Where recipe photos (and their thumbnails) are stored.
     pub fn image_dir(&self) -> PathBuf {
         self.data_dir.join("images")
+    }
+
+    /// Folder for Instagram exports: ZIP files or unpacked folders placed
+    /// here can be imported from the UI. Uploads go to its `.uploads`.
+    pub fn import_dir(&self) -> PathBuf {
+        self.data_dir.join("import")
+    }
+
+    /// The canonical MCP resource URL (`<public>/mcp`).
+    pub fn mcp_resource(&self) -> String {
+        format!("{}/mcp", self.base())
+    }
+
+    /// Host values accepted by the MCP transport's DNS-rebinding protection.
+    pub fn mcp_allowed_hosts(&self) -> Vec<String> {
+        let mut hosts = vec![
+            "localhost".to_string(),
+            "127.0.0.1".to_string(),
+            "::1".to_string(),
+        ];
+        if let Some(h) = self.public_url.host_str() {
+            hosts.push(h.to_string());
+            if let Some(p) = self.public_url.port() {
+                hosts.push(format!("{h}:{p}"));
+            }
+        }
+        hosts
     }
 }

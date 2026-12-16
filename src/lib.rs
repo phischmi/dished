@@ -9,6 +9,8 @@ pub mod auth;
 pub mod config;
 pub mod error;
 pub mod images;
+pub mod import;
+pub mod mcp;
 pub mod units;
 pub mod util;
 pub mod web;

@@ -1,4 +1,4 @@
-//! Household settings (chefs only).
+//! Household settings and the Claude connection (chefs only).
 
 use askama::Template;
 use axum::{
@@ -14,6 +14,7 @@ use crate::{
     auth::Me,
     db::{
         self,
+        oauth::ClientUsage,
         settings::{Household, parse_staples},
         users::User,
     },
@@ -32,6 +33,9 @@ struct Page {
     me: Option<User>,
     flash: Flash,
     h: Household,
+    mcp_url: String,
+    static_token: bool,
+    clients: Vec<ClientUsage>,
 }
 
 pub async fn page(
@@ -48,6 +52,9 @@ pub async fn page(
         title: t.nav_settings.into(),
         nav: "settings",
         h: db::settings::household(&s.db).await?,
+        mcp_url: s.cfg.mcp_resource(),
+        static_token: s.cfg.mcp_static_token.is_some(),
+        clients: db::oauth::connected_clients(&s.db).await?,
         me: Some(me.0),
         flash,
     })
@@ -78,4 +85,23 @@ pub async fn save(
     };
     db::settings::save_household(&s.db, &h).await?;
     Ok(redirect_ok("/settings", lang.tr().settings_saved))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RevokeForm {
+    #[serde(default)]
+    client_id: String,
+}
+
+/// Disconnect an MCP client: all its tokens stop working.
+pub async fn revoke_client(
+    State(s): State<AppState>,
+    lang: Lang,
+    me: Me,
+    Form(f): Form<RevokeForm>,
+) -> AppResult<Response> {
+    me.chef()?;
+    db::oauth::revoke_client(&s.db, &f.client_id).await?;
+    tracing::info!(client_id = %f.client_id, "OAuth client disconnected");
+    Ok(redirect_ok("/settings#mcp", lang.tr().client_revoked))
 }

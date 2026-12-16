@@ -505,3 +505,41 @@ form.busy button { opacity: .6; pointer-events: none; }
   .recipe-title { font-size: .98rem; }
   .gallery-item { flex-basis: 88%; }
 }
+
+/* Lists with an action per row (import folder, connected clients, duplicates) */
+.plain-list { list-style: none; margin: 0; padding: 0; }
+.plain-list li { padding: .55rem 0; border-top: 1px solid var(--border); }
+.plain-list li:first-child { border-top: 0; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.row-between form { margin: 0; }
+code { font-family: var(--mono); font-size: .9em; background: var(--surface-2); padding: .15rem .4rem; border-radius: 6px; }
+code.copyable { user-select: all; display: inline-block; }
+details[open] > summary { margin-bottom: .5rem; }
+
+/* Import */
+.import-status { margin-bottom: 1rem; padding: 1rem 1.25rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.import-status.running { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.import-status p { margin: .2rem 0; }
+.import-status.running strong::before { content: ""; display: inline-block; width: .7em; height: .7em; margin-right: .45em; border-radius: 50%; border: 2px solid var(--accent); border-right-color: transparent; animation: spin .9s linear infinite; vertical-align: -.05em; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .import-status.running strong::before { animation: none; } }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .75rem; margin: 0; }
+.stats > div { padding: .6rem .8rem; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
+.stats dt { font-size: .8rem; color: var(--muted); }
+.stats dd { margin: .1rem 0 0; font-size: 1.35rem; font-weight: 650; }
+
+/* Review */
+.review-list { display: grid; gap: 1rem; }
+.review-card h2 { margin: 0 0 .2rem; font-size: 1.15rem; }
+.review-card h2 a { color: inherit; text-decoration: none; }
+.review-head { display: flex; gap: .9rem; align-items: center; margin-bottom: .6rem; }
+.review-thumb { width: 72px; height: 72px; flex: none; border-radius: 10px; object-fit: cover; background: var(--bg); }
+span.review-thumb { display: grid; place-items: center; }
+span.review-thumb img { width: 32px; height: 32px; opacity: .5; }
+.review-card .caption { margin: .5rem 0; font-size: .92rem; }
+.review-card .caption p { margin: 0; max-height: 18rem; overflow: auto; color: var(--muted); }
+.review-card .duplicates { margin: .6rem 0; padding: .5rem .8rem; border-radius: 10px; background: var(--warn-soft); }
+.review-card .duplicates p { margin: 0 0 .2rem; }
+.review-card .form-actions { margin-top: .75rem; }
+.review-card .form-actions form { margin: 0; }
+.review-card button, .review-card .btn { min-height: 44px; }

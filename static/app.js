@@ -147,6 +147,8 @@
 
   document.addEventListener("submit", function (e) {
     var f = e.target;
+    // htmx forms ask with hx-confirm and have handled the event already.
+    if (e.defaultPrevented) return;
     var msg = f.getAttribute("data-confirm");
     if (msg && !window.confirm(msg)) {
       e.preventDefault();

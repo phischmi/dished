@@ -94,6 +94,13 @@ impl Lang {
         local.format(self.tr().format_datetime).to_string()
     }
 
+    /// The local day of a timestamp: "03.12.2026" / "2026-12-03".
+    pub fn day(self, ts: i64) -> String {
+        let dt: DateTime<Utc> = DateTime::from_timestamp(ts, 0).unwrap_or_default();
+        let local = super::views::tz().from_utc_datetime(&dt.naive_utc());
+        local.format(self.tr().format_date).to_string()
+    }
+
     /// "03.12.2026" / "2026-12-03" for a stored YYYY-MM-DD date.
     pub fn date(self, ymd: &str) -> String {
         match chrono::NaiveDate::parse_from_str(ymd, "%Y-%m-%d") {

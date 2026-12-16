@@ -63,8 +63,13 @@ async fn all_pages_render_and_escape() {
         &format!("/recipes/{id}/ingredients?servings=4"),
         "/users",
         "/settings",
+        "/import",
+        "/import/status",
+        "/import/review",
         "/account",
         "/healthz",
+        "/.well-known/oauth-protected-resource",
+        "/.well-known/oauth-authorization-server",
         "/sw.js",
         "/static/app.css",
         "/static/app.js",
@@ -250,6 +255,9 @@ async fn guests_browse_but_do_not_edit() {
         &format!("/recipes/{published}/edit"),
         "/users",
         "/settings",
+        "/import",
+        "/import/review",
+        "/import/status",
     ] {
         assert_eq!(
             get(&app, &guest, path).await.status(),
@@ -263,6 +271,10 @@ async fn guests_browse_but_do_not_edit() {
         "/settings",
         "/users/1/password",
         "/users/1/active",
+        "/import/folder",
+        "/import/review/1/approve",
+        "/import/review/1/skip",
+        "/settings/clients/revoke",
     ] {
         let resp = post_form(
             &app,
@@ -282,7 +294,7 @@ async fn guests_browse_but_do_not_edit() {
 async fn first_run_setup_creates_a_chef() {
     let t = common::setup().await;
     let state = t.state();
-    let app = dished::web::router(state.clone());
+    let app = dished::web::router(state.clone(), tokio_util::sync::CancellationToken::new());
 
     // Fresh instance: everything leads to /setup.
     let resp = get_as(&app, None, "/recipes").await;

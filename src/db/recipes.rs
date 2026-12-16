@@ -229,8 +229,19 @@ async fn write_parts(
 }
 
 pub async fn create(db: &Db, input: &RecipeInput, origin: &Origin) -> Result<i64> {
-    let t = now();
     let mut tx = begin_write(db).await?;
+    let id = create_in(&mut tx, input, origin).await?;
+    tx.commit().await?;
+    Ok(id)
+}
+
+/// [`create`] inside a running transaction.
+pub async fn create_in(
+    tx: &mut sqlx::Transaction<'static, sqlx::Sqlite>,
+    input: &RecipeInput,
+    origin: &Origin,
+) -> Result<i64> {
+    let t = now();
     let id = sqlx::query(
         "INSERT INTO recipes (title, description, servings, status, source, source_post_id, \
          source_url, posted_at, search, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -246,11 +257,10 @@ pub async fn create(db: &Db, input: &RecipeInput, origin: &Origin) -> Result<i64
     .bind(search_text(&input.title, &input.tags))
     .bind(t)
     .bind(t)
-    .execute(&mut *tx)
+    .execute(&mut **tx)
     .await?
     .last_insert_rowid();
-    write_parts(&mut tx, id, input).await?;
-    tx.commit().await?;
+    write_parts(tx, id, input).await?;
     Ok(id)
 }
 

@@ -139,6 +139,72 @@ pub static TR: Tr = Tr {
     ago_now: "gerade eben",
     ago_never: "nie",
 
+    nav_import: "Import",
+    consent_failed: "Verbindung nicht möglich",
+    consent_retry: "Starte die Verbindung im Client (z. B. claude.ai → Connector) erneut.",
+    consent_title: "Zugriff erlauben?",
+    consent_wants: "möchte auf dished zugreifen.",
+    consent_scope: "Er kann dann Rezepte und importierte Instagram-Posts lesen und Rezeptentwürfe anlegen, die ein Küchenchef prüft. Benutzer und Einstellungen kann er nicht ändern.",
+    consent_redirect: "Weiterleitung an",
+    allow: "Erlauben",
+    deny: "Ablehnen",
+    consent_revoke_hint: "Verbundene Clients kannst du jederzeit trennen unter",
+    oauth_client_id_missing: "client_id fehlt.",
+    oauth_redirect_uri_missing: "redirect_uri fehlt.",
+    oauth_client_metadata: "Client-Metadaten",
+    oauth_unknown_client: "Unbekannter Client. Bitte den Connector neu hinzufügen.",
+    oauth_redirect_uri_not_registered: "redirect_uri ist für diesen Client nicht registriert.",
+    oauth_unnamed_client: "Unbenannter Client",
+    oauth_request_expired: "Die Anfrage ist abgelaufen. Bitte die Verbindung neu starten.",
+    mcp_section: "Claude-Verbindung (MCP)",
+    mcp_url_intro: "Server-URL für claude.ai (Einstellungen → Connectors → Eigenen Connector hinzufügen):",
+    mcp_auth_hint: "Authentifizierung per OAuth: Beim Verbinden öffnet sich die Freigabeseite von dished. Dort meldest du dich als Küchenchef an und erlaubst den Zugriff.",
+    mcp_static_token_active: "Zusätzlich ist ein statisches Token (DISHED_MCP_TOKEN) aktiv.",
+    connected_clients: "Verbundene Clients",
+    no_clients: "Noch kein Client verbunden.",
+    disconnect: "Trennen",
+    disconnect_confirm: "Diesen Client trennen? Er muss danach neu verbunden werden.",
+    client_revoked: "Client getrennt. Seine Tokens sind jetzt ungültig.",
+    import_export: "Instagram-Export",
+    import_intro: "Fordere deine Informationen bei Instagram im JSON-Format an (Kontenübersicht → Deine Informationen und Berechtigungen → Deine Informationen herunterladen) und lade die ZIP-Datei hier hoch. Jeder neue Post wird mit seinen Fotos gespeichert; schon importierte Posts werden übersprungen, ein neuerer Export kann also einfach noch einmal importiert werden.",
+    import_upload: "ZIP-Datei",
+    import_upload_button: "Hochladen und importieren",
+    import_upload_missing: "Wähle zuerst eine ZIP-Datei.",
+    import_upload_broken: "Der Upload wurde unterbrochen. Bitte versuch es noch einmal.",
+    import_folder: "Import-Ordner",
+    import_folder_empty: "Der Ordner ist leer.",
+    import_start: "Importieren",
+    import_started: "Import gestartet.",
+    import_running: "Import läuft …",
+    import_finished: "Letzter Import abgeschlossen.",
+    import_already_running: "Es läuft schon ein Import.",
+    import_failed_unreadable: "Der Export konnte nicht gelesen werden:",
+    import_failed_no_posts: "Keine Posts gefunden. Wurde der Export im JSON-Format (nicht HTML) angefordert?",
+    import_problems: "Probleme",
+    import_posts_title: "Importierte Posts",
+    import_count_total: "Alle Posts",
+    import_count_pending: "Warten auf Claude",
+    import_count_drafted: "Entwürfe zu prüfen",
+    import_count_approved: "Übernommen",
+    import_count_merged: "Zusammengeführt",
+    import_count_not_recipe: "Kein Rezept",
+    import_count_skipped: "Verworfen",
+    import_assistant: "Mit Claude auslesen",
+    import_assistant_steps: "dished hat keine eigene KI. Verbinde Claude mit dished (siehe Claude-Verbindung) und bitte es, die wartenden Posts auszulesen, z. B. „Lies die neuen Instagram-Posts in dished ein“. Claude macht aus den Texten Rezeptentwürfe, die dann hier auf deine Prüfung warten.",
+    review_title: "Entwürfe prüfen",
+    review_intro: "Entwürfe, die Claude aus deinen Posts gemacht hat. Übernimm sie, bearbeite sie vorher, verwirf sie oder führe einen Entwurf mit einem ähnlichen Rezept zusammen (seine Fotos kommen dorthin).",
+    review_empty: "Keine Entwürfe zu prüfen.",
+    review_more: "Weitere anzeigen",
+    review_approved: "Rezept übernommen.",
+    review_skipped: "Entwurf verworfen.",
+    review_merged: "Entwurf zusammengeführt, seine Fotos wurden ergänzt.",
+    approve: "Übernehmen",
+    skip: "Verwerfen",
+    skip_confirm: "Diesen Entwurf mit seinen Fotos verwerfen?",
+    merge_into: "Zusammenführen",
+    possible_duplicates: "Ähnliche Rezepte",
+    caption: "Instagram-Text",
+
     role_name: |r| match r {
         Role::Chef => "Küchenchef",
         Role::Guest => "Gast",
@@ -259,5 +325,66 @@ pub static TR: Tr = Tr {
         } else {
             format!("vor {count} Tagen")
         }
+    },
+    oauth_redirect_not_allowed: |uri| {
+        format!("Die Weiterleitungsadresse {uri} ist nicht erlaubt (DISHED_OAUTH_REDIRECT_URIS).")
+    },
+    granted_by: |name| format!("erlaubt von {name}"),
+    import_upload_hint: |mb| {
+        format!("Bis {mb} MB. Sehr große Exporte kannst du stattdessen in den Import-Ordner legen.")
+    },
+    import_upload_too_large: |mb| {
+        format!("Die Datei ist größer als {mb} MB. Leg sie stattdessen in den Import-Ordner.")
+    },
+    import_folder_hint: |path| {
+        format!(
+            "ZIP-Dateien und entpackte Exporte in {path} auf dem Server (in Docker: der Ordner import im Daten-Volume)."
+        )
+    },
+    import_progress: |seen, new, known| {
+        let posts = if seen == 1 {
+            "1 Post gelesen".to_string()
+        } else {
+            format!("{seen} Posts gelesen")
+        };
+        format!("{posts}: {new} neu, {known} schon importiert.")
+    },
+    import_media: |photos, videos, failed| {
+        let p = if photos == 1 {
+            "1 Foto".to_string()
+        } else {
+            format!("{photos} Fotos")
+        };
+        let v = if videos == 1 {
+            "1 Video".to_string()
+        } else {
+            format!("{videos} Videos")
+        };
+        format!("{p} importiert, {v} übersprungen, {failed} nicht lesbar.")
+    },
+    review_open: |n| {
+        if n == 1 {
+            "1 Entwurf prüfen".into()
+        } else {
+            format!("{n} Entwürfe prüfen")
+        }
+    },
+    review_counts: |ingredients, steps, photos| {
+        let i = if ingredients == 1 {
+            "1 Zutat".to_string()
+        } else {
+            format!("{ingredients} Zutaten")
+        };
+        let s = if steps == 1 {
+            "1 Schritt".to_string()
+        } else {
+            format!("{steps} Schritte")
+        };
+        let p = if photos == 1 {
+            "1 Foto".to_string()
+        } else {
+            format!("{photos} Fotos")
+        };
+        format!("{i} · {s} · {p}")
     },
 };

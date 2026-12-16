@@ -532,6 +532,9 @@ async fn save(
     let id = match id {
         Some(id) => {
             db::recipes::update(&s.db, id, &input).await?;
+            if input.status == Some(Status::Published) {
+                db::imports::approved(&s.db, id).await?;
+            }
             id
         }
         None => db::recipes::create(&s.db, &input, &Origin::default()).await?,

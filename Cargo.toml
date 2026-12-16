@@ -1,6 +1,6 @@
 [package]
 name = "dished"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Self-hosted meal planner: recipe library from an Instagram export, weekly dinner plan, wishes and shopping list"
 license = "AGPL-3.0-or-later"
@@ -19,6 +19,7 @@ html-escape = "0.3"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 rand = "0.10"
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "json"] }
+rmcp = { version = "3.15", features = ["server", "macros", "transport-streamable-http-server"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
@@ -27,12 +28,15 @@ sha2 = "0.11"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite-bundled", "macros", "migrate"] }
 thiserror = "2"
 tokio = { version = "1", features = ["full"] }
+tokio-util = "0.7"
 tower-http = { version = "0.7", features = ["trace", "limit", "set-header"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 url = "2"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["json", "form", "query", "multipart"] }
 tempfile = "3"
 tower = { version = "0.5", features = ["util"] }
 

@@ -15,6 +15,8 @@
 //! * Changing a password signs out the user's other sessions;
 //!   `dished reset-password <user>` sets a new one from the command line.
 
+pub mod oauth;
+
 use std::{
     collections::VecDeque,
     sync::Mutex,
@@ -663,6 +665,76 @@ pub async fn revoke_sessions(
         db::ui_sessions::delete_for_user(&s.db, me.id, session_cookie(&headers).as_deref()).await?;
     let msg = (lang.tr().login_signed_out_others)(n as i64);
     Ok(crate::web::pages::redirect_ok("/account#login", &msg))
+}
+
+// ---------------------------------------------------------------------------
+// MCP endpoint: OAuth access token or the optional static token
+
+/// Extract the bearer token from the Authorization header.
+pub fn bearer(req: &Request) -> Option<&str> {
+    let v = req.headers().get(header::AUTHORIZATION)?.to_str().ok()?;
+    let (scheme, token) = v.split_once(' ')?;
+    scheme
+        .eq_ignore_ascii_case("bearer")
+        .then(|| token.trim())
+        .filter(|t| !t.is_empty())
+}
+
+/// Middleware protecting `/mcp`.
+pub async fn require_bearer(State(state): State<AppState>, req: Request, next: Next) -> Response {
+    let token = bearer(&req).map(str::to_string);
+    let valid = match token.as_deref() {
+        None => false,
+        Some(t) => {
+            if state
+                .cfg
+                .mcp_static_token
+                .as_ref()
+                .is_some_and(|s| crate::util::ct_eq(&s.0, t))
+            {
+                true
+            } else {
+                match db::oauth::validate_access(&state.db, t).await {
+                    Ok(client) => client.is_some(),
+                    Err(e) => {
+                        tracing::error!(error = ?e, "token validation failed");
+                        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                    }
+                }
+            }
+        }
+    };
+    if valid {
+        return next.run(req).await;
+    }
+    let metadata = format!(
+        "{}/.well-known/oauth-protected-resource/mcp",
+        state.cfg.base()
+    );
+    let had_token = token.is_some();
+    let challenge = if had_token {
+        format!(
+            "Bearer resource_metadata=\"{metadata}\", error=\"invalid_token\", \
+             error_description=\"The access token is invalid or expired\""
+        )
+    } else {
+        format!(
+            "Bearer resource_metadata=\"{metadata}\", scope=\"{}\"",
+            oauth::SCOPE
+        )
+    };
+    let mut resp = (
+        StatusCode::UNAUTHORIZED,
+        axum::Json(serde_json::json!({
+            "error": if had_token { "invalid_token" } else { "unauthorized" },
+            "error_description": "Bearer token required"
+        })),
+    )
+        .into_response();
+    if let Ok(v) = HeaderValue::from_str(&challenge) {
+        resp.headers_mut().insert(header::WWW_AUTHENTICATE, v);
+    }
+    resp
 }
 
 #[cfg(test)]

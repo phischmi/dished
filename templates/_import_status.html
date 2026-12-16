@@ -1,0 +1,18 @@
+{% if let Some(j) = job %}
+<div class="import-status{% if j.running %} running{% endif %}">
+  <p><strong>{% if j.running %}{{ t.import_running }}{% else %}{{ t.import_finished }}{% endif %}</strong>
+    {% if !j.source.is_empty() %}<span class="muted mono">{{ j.source }}</span>{% endif %}</p>
+  {% if j.failure.is_some() %}
+  <div class="alert danger" role="alert">{{ failure_text() }}</div>
+  {% else %}
+  <p>{{ progress_text() }}</p>
+  <p class="muted small">{{ media_text() }}</p>
+  {% endif %}
+  {% if !j.errors.is_empty() %}
+  <details>
+    <summary>{{ t.import_problems }}</summary>
+    <ul class="mono small break">{% for e in j.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+</div>
+{% endif %}

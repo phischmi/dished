@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<div class="page-head">
+  <h1>{{ t.review_title }} <span class="muted count">{{ total }}</span></h1>
+  <div class="form-actions"><a class="btn" href="/import">{{ t.back }}</a></div>
+</div>
+<p class="muted">{{ t.review_intro }}</p>
+{% if cards.is_empty() %}
+<div class="card empty"><p>{{ t.review_empty }}</p></div>
+{% else %}
+<div class="review-list">
+  {% for c in cards %}
+  <article class="card review-card" id="draft-{{ c.item.recipe_id }}">
+    <div class="review-head">
+      {% if let Some(th) = c.item.thumb %}
+      <img class="review-thumb" src="/images/thumbs/{{ th }}" alt="" loading="lazy">
+      {% else %}
+      <span class="review-thumb placeholder" aria-hidden="true"><img src="/static/logo.svg" alt=""></span>
+      {% endif %}
+      <div>
+        <h2><a href="/recipes/{{ c.item.recipe_id }}">{{ c.item.title }}</a></h2>
+        <p class="muted small">{{ (t.review_counts)(c.item.ingredients.clone(), c.item.steps.clone(), c.item.photos.clone()) }} · {{ (t.servings_count)(c.item.servings.clone()) }}{% if !c.posted.is_empty() %} · {{ c.posted }}{% endif %}</p>
+      </div>
+    </div>
+    {% if !c.item.caption.is_empty() %}
+    <details class="caption">
+      <summary>{{ t.caption }}</summary>
+      <p class="pre">{{ c.item.caption }}</p>
+    </details>
+    {% endif %}
+    {% if !c.duplicates.is_empty() %}
+    <div class="duplicates">
+      <p class="small"><strong>{{ t.possible_duplicates }}</strong></p>
+      <ul class="plain-list">
+        {% for d in c.duplicates %}
+        <li class="row-between">
+          <span><a href="/recipes/{{ d.id }}">{{ d.title }}</a>{% if d.draft %} <span class="badge warn">{{ t.draft }}</span>{% endif %}</span>
+          <form method="post" action="/import/review/{{ c.item.recipe_id }}/merge"
+                hx-post="/import/review/{{ c.item.recipe_id }}/merge" hx-target="#draft-{{ c.item.recipe_id }}" hx-swap="outerHTML">
+            <input type="hidden" name="target" value="{{ d.id }}">
+            <button type="submit">{{ t.merge_into }}</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+    <div class="form-actions">
+      <form method="post" action="/import/review/{{ c.item.recipe_id }}/approve"
+            hx-post="/import/review/{{ c.item.recipe_id }}/approve" hx-target="#draft-{{ c.item.recipe_id }}" hx-swap="outerHTML">
+        <button class="primary" type="submit">{{ t.approve }}</button>
+      </form>
+      <a class="btn" href="/recipes/{{ c.item.recipe_id }}/edit">{{ t.edit }}</a>
+      <form method="post" action="/import/review/{{ c.item.recipe_id }}/skip"
+            hx-post="/import/review/{{ c.item.recipe_id }}/skip" hx-target="#draft-{{ c.item.recipe_id }}" hx-swap="outerHTML"
+            data-confirm="{{ t.skip_confirm }}" hx-confirm="{{ t.skip_confirm }}">
+        <button class="danger" type="submit">{{ t.skip }}</button>
+      </form>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% if total > cards.len() as i64 %}<p class="muted small"><a href="/import/review">{{ t.review_more }}</a></p>{% endif %}
+{% endif %}
+{% endblock %}

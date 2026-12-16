@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0
+
+Instagram import with Claude.
+
+- *Import*: upload an Instagram export (ZIP, streamed to disk, limit `DISHED_IMPORT_MAX_MB`) or import a ZIP or unpacked folder from `/data/import`. Posts and reels are found wherever the export keeps them; photos are stored with thumbnails, videos skipped, and Instagram's broken encoding of umlauts and emojis is repaired. Importing again adds only new posts.
+- MCP server at `/mcp` with OAuth 2.1 (as in oxwire; only chefs can allow access, and the access ends with their chef role) and an optional static token (`DISHED_MCP_TOKEN`).
+- MCP tools `get_import_instructions`, `get_pending_posts` (the same batch until it is submitted) and `submit_recipe_drafts` (validated as a whole, idempotent, returns counts and `remaining_after_batch`).
+- *Review drafts*: approve, edit, discard, or merge a draft into a similar recipe; similar titles are suggested.
+- *Settings* show the MCP address and the connected clients, which can be disconnected.
+
 ## 0.1.0
 
 First version.
