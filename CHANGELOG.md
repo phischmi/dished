@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+- The login page shows the app logo above the title, as in easy-rustic.
+
 ## 0.3.2
 
 - Finer app icon: soft light-to-shade gradients on every surface and fading highlights, same shapes, colours and shadow. Light and dark themes as before.

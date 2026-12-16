@@ -498,7 +498,7 @@ dependencies = [
 
 [[package]]
 name = "dished"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "anyhow",
  "argon2",
