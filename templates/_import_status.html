@@ -7,6 +7,7 @@
   {% else %}
   <p>{{ progress_text() }}</p>
   <p class="muted small">{{ media_text() }}</p>
+  {% if !restored_text().is_empty() %}<p class="muted small">{{ restored_text() }}</p>{% endif %}
   {% endif %}
   {% if !j.errors.is_empty() %}
   <details>

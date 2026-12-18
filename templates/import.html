@@ -55,8 +55,8 @@
     <div><dt>{{ t.import_count_drafted }}</dt><dd>{% if review > 0 %}<a href="/import/review">{{ review }}</a>{% else %}0{% endif %}</dd></div>
     <div><dt>{{ t.import_count_approved }}</dt><dd>{{ counts.approved }}</dd></div>
     <div><dt>{{ t.import_count_merged }}</dt><dd>{{ counts.merged }}</dd></div>
-    <div><dt>{{ t.import_count_not_recipe }}</dt><dd>{{ counts.not_recipe }}</dd></div>
-    <div><dt>{{ t.import_count_skipped }}</dt><dd>{{ counts.skipped }}</dd></div>
+    <div><dt>{{ t.import_count_not_recipe }}</dt><dd>{% if counts.not_recipe > 0 %}<a href="/import/skipped">{{ counts.not_recipe }}</a>{% else %}0{% endif %}</dd></div>
+    <div><dt>{{ t.import_count_skipped }}</dt><dd>{% if counts.skipped > 0 %}<a href="/import/skipped">{{ counts.skipped }}</a>{% else %}0{% endif %}</dd></div>
   </dl>
 </div>
 

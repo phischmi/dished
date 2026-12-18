@@ -39,6 +39,8 @@ pub struct Job {
     pub new_posts: usize,
     /// Posts imported before (skipped).
     pub known: usize,
+    /// Skipped posts of an earlier import that got their photos back.
+    pub restored: usize,
     pub photos: usize,
     pub videos: usize,
     /// Media that could not be read or stored (see `errors`).
@@ -189,8 +191,61 @@ impl Importer {
         self.update(|j| j.posts_seen += 1);
         if db::imports::exists(&state.db, &post.key).await? {
             self.update(|j| j.known += 1);
+            if let Some(id) = db::imports::missing_photos(&state.db, &post.key).await? {
+                self.restore_photos(state, src, &post, id).await?;
+            }
             return Ok(());
         }
+        let stored = self.store_photos(state, src, &post).await?;
+        let n = stored.len();
+        if db::imports::insert_post(&state.db, &post, &stored).await? {
+            self.update(|j| {
+                j.new_posts += 1;
+                j.photos += n;
+                j.videos += post.videos;
+                j.media_failed += post.other;
+            });
+        } else {
+            state.images.remove(&stored).await;
+            self.update(|j| j.known += 1);
+        }
+        Ok(())
+    }
+
+    /// A post skipped in an earlier import lost its photos (dished before
+    /// 0.4.0 removed them): take them from this export again.
+    async fn restore_photos(
+        &self,
+        state: &AppState,
+        src: &Arc<Mutex<source::Source>>,
+        post: &instagram::Post,
+        post_id: i64,
+    ) -> Result<()> {
+        if post.images.is_empty() {
+            return Ok(());
+        }
+        let stored = self.store_photos(state, src, post).await?;
+        if stored.is_empty() {
+            return Ok(());
+        }
+        let n = stored.len();
+        if db::imports::restore_photos(&state.db, post_id, &stored).await? {
+            self.update(|j| {
+                j.restored += 1;
+                j.photos += n;
+            });
+        } else {
+            state.images.remove(&stored).await;
+        }
+        Ok(())
+    }
+
+    async fn store_photos(
+        &self,
+        state: &AppState,
+        src: &Arc<Mutex<source::Source>>,
+        post: &instagram::Post,
+    ) -> Result<Vec<crate::images::Stored>> {
         let mut stored = Vec::new();
         for uri in &post.images {
             let s2 = src.clone();
@@ -208,19 +263,7 @@ impl Importer {
                 }),
             }
         }
-        let n = stored.len();
-        if db::imports::insert_post(&state.db, &post, &stored).await? {
-            self.update(|j| {
-                j.new_posts += 1;
-                j.photos += n;
-                j.videos += post.videos;
-                j.media_failed += post.other;
-            });
-        } else {
-            state.images.remove(&stored).await;
-            self.update(|j| j.known += 1);
-        }
-        Ok(())
+        Ok(stored)
     }
 }
 

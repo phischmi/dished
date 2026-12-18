@@ -538,9 +538,9 @@ async fn import_mcp_drafts_and_review() {
     assert_eq!(out2["drafts_created"], 1);
     assert_eq!(db::recipes::count(&s.state.db, true).await.unwrap(), 2);
 
-    // The holiday photos were removed with the post.
-    let files = std::fs::read_dir(s.env.cfg.image_dir()).unwrap().count();
-    assert_eq!(files, 1 + 1 + 1, "spaetzle, pasta, thumbs dir");
+    // The holiday photos stay with the post: it can still become a draft.
+    let files = || std::fs::read_dir(s.env.cfg.image_dir()).unwrap().count();
+    assert_eq!(files(), 1 + 2 + 1 + 1, "spaetzle, beach, pasta, thumbs dir");
 
     // Next batch: the pasta post.
     let batch = tool_json(&call(&s, &token, "get_pending_posts", json!({})).await);
@@ -642,6 +642,148 @@ async fn import_mcp_drafts_and_review() {
         .await
         .unwrap();
     assert!(html.contains("Käsespätzle"));
+
+    // Skipped posts: the holiday post becomes a draft by hand.
+    let p2 = p2.as_i64().unwrap();
+    let r = s.get(&guest, "/import/skipped").send().await.unwrap();
+    assert_eq!(r.status(), StatusCode::FORBIDDEN);
+    let html = s
+        .get(&chef, "/import")
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(html.contains("href=\"/import/skipped\""));
+    let html = s
+        .get(&chef, "/import/skipped")
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(
+        html.contains("Urlaub am Meer") && html.contains("Assistant: Urlaubsfoto"),
+        "{html}"
+    );
+    assert!(html.contains("2 photos") && html.contains("Not a recipe"));
+    let r = s
+        .post(&chef, &format!("/import/skipped/{p2}/draft"))
+        .send()
+        .await
+        .unwrap();
+    let loc = r.headers()[header::LOCATION].to_str().unwrap().to_string();
+    assert!(loc.contains("/edit?ok="), "{loc}");
+    let rid: i64 = loc
+        .trim_start_matches("/recipes/")
+        .split('/')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    let full = db::recipes::full(&s.state.db, rid).await.unwrap().unwrap();
+    assert!(full.recipe.is_draft());
+    assert_eq!(full.recipe.title, "Urlaub am Meer");
+    assert_eq!(full.recipe.description, "Urlaub am Meer ☀️");
+    assert_eq!(full.recipe.source, "instagram");
+    assert_eq!(full.images.len(), 2);
+    let r = s.get(&chef, &loc).send().await.unwrap();
+    assert_eq!(r.status(), StatusCode::OK);
+    assert!(
+        db::imports::review_list(&s.state.db, 10)
+            .await
+            .unwrap()
+            .iter()
+            .any(|d| d.recipe_id == rid)
+    );
+    let r = s
+        .post(&chef, &format!("/import/skipped/{p2}/draft"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), StatusCode::NOT_FOUND, "only once");
+
+    // Discarded again: the photos go back to the post, the files stay.
+    let r = s
+        .post(&chef, &format!("/import/review/{rid}/skip"))
+        .header("HX-Request", "true")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), StatusCode::OK);
+    assert_eq!(files(), 5);
+    let post = db::imports::skipped_post(&s.state.db, p2)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!((post.status.as_str(), post.photos), ("skipped", 2));
+
+    // dished before 0.4.0 removed the photos of skipped posts: importing the
+    // export again brings them back.
+    let gone: Vec<(String, String)> =
+        sqlx::query_as("DELETE FROM import_post_images WHERE post_id = ? RETURNING file, thumb")
+            .bind(p2)
+            .fetch_all(&s.state.db)
+            .await
+            .unwrap();
+    let gone: Vec<_> = gone
+        .into_iter()
+        .map(|(file, thumb)| dished::images::Stored { file, thumb })
+        .collect();
+    s.state.images.remove(&gone).await;
+    assert_eq!(files(), 3);
+    let reimport = || async {
+        let r = s
+            .post(&chef, "/import/folder")
+            .form(&[("name", "export.zip")])
+            .send()
+            .await
+            .unwrap();
+        assert!(r.status().is_redirection());
+        s.wait_for_import().await
+    };
+    let job = reimport().await;
+    assert_eq!(
+        (job.new_posts, job.known, job.restored),
+        (0, 3, 1),
+        "{job:?}"
+    );
+    assert_eq!(files(), 5);
+    let html = s
+        .get(&chef, "/import/status")
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(
+        html.contains("Photos restored for 1 skipped post."),
+        "{html}"
+    );
+
+    // Deleted for good: the photos go and the post does not come back.
+    let r = s
+        .post(&chef, &format!("/import/skipped/{p2}/delete"))
+        .header("HX-Request", "true")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), StatusCode::OK);
+    assert_eq!(files(), 3);
+    assert_eq!(db::imports::skipped_count(&s.state.db).await.unwrap(), 0);
+    let job = reimport().await;
+    assert_eq!((job.new_posts, job.restored), (0, 0));
+    assert_eq!(db::imports::skipped_count(&s.state.db).await.unwrap(), 0);
+    assert_eq!(files(), 3);
+    let r = s
+        .post(&chef, &format!("/import/skipped/{p2}/delete"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), StatusCode::NOT_FOUND);
 
     // The connection shows in the settings and ends with the chef's role.
     let html = s

@@ -207,6 +207,16 @@ pub static TR: Tr = Tr {
     merge_into: "Zusammenführen",
     possible_duplicates: "Ähnliche Rezepte",
     caption: "Instagram-Text",
+    skipped_title: "Übersprungene Posts",
+    skipped_intro: "Posts, die der Assistent nicht für ein Rezept hielt, und Entwürfe, die du verworfen hast. Wandle einen in einen Entwurf um und trag Zutaten und Schritte selbst ein, oder lösche ihn endgültig – ein erneuter Import desselben Exports holt ihn nicht zurück.",
+    skipped_empty: "Keine übersprungenen Posts.",
+    skipped_more: "Die neuesten werden angezeigt. Bearbeite diese, um weitere zu sehen.",
+    skipped_no_photos: "Keine Fotos. Hatte der Post welche, holt ein erneuter Import des Exports sie zurück.",
+    to_draft: "In Entwurf umwandeln",
+    delete_for_good: "Endgültig löschen",
+    delete_for_good_confirm: "Diesen Post samt Fotos endgültig löschen?",
+    post_deleted: "Post gelöscht.",
+    draft_from_post: "Entwurf aus dem Post angelegt. Trag Zutaten und Schritte ein – du kannst sie aus der Beschreibung als Text einfügen.",
 
     nav_plan: "Plan",
     format_day_month: "%d.%m.",
@@ -509,4 +519,26 @@ pub static TR: Tr = Tr {
     },
     shopping_range: |from, to| format!("Aus dem Plan für {from} – {to}"),
     shopping_for: |titles| format!("für {titles}"),
+    photo_count: |n| {
+        if n == 1 {
+            "1 Foto".into()
+        } else {
+            format!("{n} Fotos")
+        }
+    },
+    skipped_reason: |r| format!("Assistent: {r}"),
+    untitled_post: |date| {
+        if date.is_empty() {
+            "Instagram-Post".into()
+        } else {
+            format!("Instagram-Post vom {date}")
+        }
+    },
+    import_restored: |n| {
+        if n == 1 {
+            "Fotos für 1 übersprungenen Post wiederhergestellt.".into()
+        } else {
+            format!("Fotos für {n} übersprungene Posts wiederhergestellt.")
+        }
+    },
 };

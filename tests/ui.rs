@@ -66,6 +66,7 @@ async fn all_pages_render_and_escape() {
         "/import",
         "/import/status",
         "/import/review",
+        "/import/skipped",
         "/account",
         "/plan",
         "/plan?week=2026-01-05",
@@ -265,6 +266,7 @@ async fn guests_browse_but_do_not_edit() {
         "/import",
         "/import/review",
         "/import/status",
+        "/import/skipped",
     ] {
         assert_eq!(
             get(&app, &guest, path).await.status(),
@@ -281,6 +283,8 @@ async fn guests_browse_but_do_not_edit() {
         "/import/folder",
         "/import/review/1/approve",
         "/import/review/1/skip",
+        "/import/skipped/1/draft",
+        "/import/skipped/1/delete",
         "/settings/clients/revoke",
     ] {
         let resp = post_form(

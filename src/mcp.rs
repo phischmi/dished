@@ -489,8 +489,7 @@ impl DishedMcp {
             .await
             .map_err(internal)?
         {
-            Some((outcome, remove)) => {
-                self.state.images.remove(&remove).await;
+            Some(outcome) => {
                 tracing::info!(
                     batch = %p.batch_id, drafts = outcome.drafts_created,
                     not_recipes = outcome.not_recipes, "import batch submitted"
