@@ -50,6 +50,18 @@ async fn all_pages_render_and_escape() {
     let app = t.app();
     let chef = t.chef().await;
     let id = add_recipe(&app, &chef, "<b>Pasta</b> al limone", "published").await;
+    // One without a photo, for the placeholder.
+    db::recipes::create(
+        &t.db,
+        &db::recipes::RecipeInput {
+            title: "Ohne Foto".into(),
+            servings: 2,
+            ..Default::default()
+        },
+        &db::recipes::Origin::default(),
+    )
+    .await
+    .unwrap();
 
     for path in [
         "/recipes",
@@ -94,6 +106,14 @@ async fn all_pages_render_and_escape() {
             !html.contains("<b>Pasta</b>"),
             "{path}: titles must be escaped"
         );
+        // Static files are cached for good: pages must name them with ?v=.
+        for (i, _) in html.match_indices("\"/static/") {
+            let url = html[i + 1..].split('"').next().unwrap();
+            assert!(
+                url.contains("?v=") || url == "/static/manifest.webmanifest",
+                "{path}: {url} without ?v="
+            );
+        }
         if html.contains("</html>") {
             assert!(
                 html.contains(r#"<a href="https://github.com/phischmi/dished""#),
