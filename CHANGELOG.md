@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- Recipes and posts without a photo show the current app icon as placeholder; browsers kept showing the old one from their cache. The placeholder now follows the app's theme like the logo in the top bar.
+- The icons of the installed app update with a new version (the manifest names them with the version, so no stale cached icons).
+
 ## 0.4.0
 
 - *Skipped posts* (under *Import*): posts the assistant did not take for a recipe and discarded drafts can be turned into a draft afterwards – title from the caption, caption as description, the post's photos – or deleted for good, so a later import of the same export does not bring them back.

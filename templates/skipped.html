@@ -16,7 +16,7 @@
       {% if let Some(th) = c.post.thumb %}
       <img class="review-thumb" src="/images/thumbs/{{ th }}" alt="" loading="lazy">
       {% else %}
-      <span class="review-thumb placeholder" aria-hidden="true"><img src="/static/logo.svg" alt=""></span>
+      <span class="review-thumb placeholder" aria-hidden="true">{% include "_logo.html" %}</span>
       {% endif %}
       <div>
         <p class="chips"><span class="badge">{{ c.status }}</span></p>

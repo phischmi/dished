@@ -201,7 +201,37 @@ async fn service_worker() -> Response {
         .into_response()
 }
 
+/// The web app manifest with `?v=<version>` on its icon URLs, so an
+/// installed app and the browser fetch new icons after an update (the icons
+/// themselves are cached for good).
+fn manifest() -> String {
+    let raw = include_str!("../../static/manifest.webmanifest");
+    let mut out = String::with_capacity(raw.len() + 64);
+    let mut rest = raw;
+    while let Some(i) = rest.find("\"/static/") {
+        let end = rest[i + 1..].find('"').map_or(rest.len(), |j| i + 1 + j);
+        out.push_str(&rest[..end]);
+        out.push_str("?v=");
+        out.push_str(ASSET_VERSION);
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
 async fn static_file(axum::extract::Path(name): axum::extract::Path<String>) -> Response {
+    if name == "manifest.webmanifest" {
+        // A fixed URL that Chrome re-reads to update an installed app, so it
+        // must be revalidated.
+        return (
+            [
+                (header::CONTENT_TYPE, "application/manifest+json"),
+                (header::CACHE_CONTROL, "no-cache"),
+            ],
+            manifest(),
+        )
+            .into_response();
+    }
     let (body, ctype): (&'static [u8], &str) = match name.as_str() {
         "app.css" => (
             include_bytes!("../../static/app.css"),
@@ -221,10 +251,6 @@ async fn static_file(axum::extract::Path(name): axum::extract::Path<String>) -> 
         ),
         "favicon.svg" => (include_bytes!("../../static/favicon.svg"), "image/svg+xml"),
         "logo.svg" => (include_bytes!("../../static/logo.svg"), "image/svg+xml"),
-        "manifest.webmanifest" => (
-            include_bytes!("../../static/manifest.webmanifest"),
-            "application/manifest+json",
-        ),
         "apple-touch-icon.png" => (
             include_bytes!("../../static/apple-touch-icon.png"),
             "image/png",
@@ -237,20 +263,32 @@ async fn static_file(axum::extract::Path(name): axum::extract::Path<String>) -> 
         ),
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
-    // Pages reference assets with ?v=<version>, so those can be cached for
-    // good. The manifest has a fixed URL that Chrome re-reads to update an
-    // installed app, so it must be revalidated.
-    let cache = if name == "manifest.webmanifest" {
-        "no-cache"
-    } else {
-        "public, max-age=604800, immutable"
-    };
+    // Pages and the manifest reference assets with ?v=<version>, so those
+    // can be cached for good.
     (
         [
             (header::CONTENT_TYPE, ctype),
-            (header::CACHE_CONTROL, cache),
+            (header::CACHE_CONTROL, "public, max-age=604800, immutable"),
         ],
         body,
     )
         .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn manifest_icons_carry_the_version() {
+        let m = super::manifest();
+        let v: serde_json::Value = serde_json::from_str(&m).unwrap();
+        let icons = v["icons"].as_array().unwrap();
+        assert!(!icons.is_empty());
+        for i in icons {
+            let src = i["src"].as_str().unwrap();
+            assert!(
+                src.ends_with(&format!("?v={}", super::ASSET_VERSION)),
+                "{src}"
+            );
+        }
+    }
 }
