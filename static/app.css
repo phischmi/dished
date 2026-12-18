@@ -111,27 +111,27 @@ a:hover { text-decoration: underline; }
 
 /* Logo colours, by theme like the rest (the favicon follows the system theme). */
 :root {
-  --logo-body: #3d7a3a;
-  --logo-light: #52934e;
-  --logo-band: #8cc77f;
-  --logo-shadow: rgba(61,122,58,.16);
-  --logo-tomato: #d9542b;
+  --logo-body: #ddd3c2;
+  --logo-light: #eee7db;
+  --logo-band: #faf7f1;
+  --logo-shadow: rgba(120,100,70,.18);
+  --logo-edge: #bfb096;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --logo-body: #8cc77f;
-    --logo-light: #addaa2;
-    --logo-band: #d3edcb;
-    --logo-shadow: rgba(140,199,127,.16);
-    --logo-tomato: #f08a5d;
+    --logo-body: #d3c9b8;
+    --logo-light: #e6dfd2;
+    --logo-band: #f3eee6;
+    --logo-shadow: rgba(211,201,184,.14);
+    --logo-edge: #a99c86;
   }
 }
 :root[data-theme="dark"] {
-  --logo-body: #8cc77f;
-  --logo-light: #addaa2;
-  --logo-band: #d3edcb;
-  --logo-shadow: rgba(140,199,127,.16);
-  --logo-tomato: #f08a5d;
+  --logo-body: #d3c9b8;
+  --logo-light: #e6dfd2;
+  --logo-band: #f3eee6;
+  --logo-shadow: rgba(211,201,184,.14);
+  --logo-edge: #a99c86;
 }
 
 .brand {
@@ -156,7 +156,7 @@ main:has(> .login) { display: flex; align-items: center; justify-content: center
 .l-light { fill: var(--logo-light); }
 .l-band { fill: var(--logo-band); }
 .l-shadow { fill: var(--logo-shadow); }
-.l-tomato { fill: var(--logo-tomato); }
+.l-edge { stroke: var(--logo-edge); }
 
 nav.main {
   display: flex;
