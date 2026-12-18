@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.5
+
+- New app icon: a cream porcelain plate with a spaghetti nest, tomato sauce and basil, instead of the green plate with leaf and tomato. Same fine style and shadow as the sibling apps, light and dark.
+
 ## 0.3.4
 
 - Login page: the app name sits next to the logo, in the font of the top bar name, as in easy-rustic.
