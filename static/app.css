@@ -111,27 +111,27 @@ a:hover { text-decoration: underline; }
 
 /* Logo colours, by theme like the rest (the favicon follows the system theme). */
 :root {
-  --logo-body: #ddd3c2;
-  --logo-light: #eee7db;
-  --logo-band: #faf7f1;
-  --logo-shadow: rgba(120,100,70,.18);
-  --logo-edge: #bfb096;
+  --logo-body: #b5cdba;
+  --logo-light: #d1e0d4;
+  --logo-band: #f0f5f1;
+  --logo-shadow: rgba(181,205,186,.2);
+  --logo-edge: #91a495;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --logo-body: #d3c9b8;
-    --logo-light: #e6dfd2;
-    --logo-band: #f3eee6;
-    --logo-shadow: rgba(211,201,184,.14);
-    --logo-edge: #a99c86;
+    --logo-body: #b9d0be;
+    --logo-light: #d3e1d6;
+    --logo-band: #edf3ee;
+    --logo-shadow: rgba(181,205,186,.16);
+    --logo-edge: #9fb4a4;
   }
 }
 :root[data-theme="dark"] {
-  --logo-body: #d3c9b8;
-  --logo-light: #e6dfd2;
-  --logo-band: #f3eee6;
-  --logo-shadow: rgba(211,201,184,.14);
-  --logo-edge: #a99c86;
+  --logo-body: #b9d0be;
+  --logo-light: #d3e1d6;
+  --logo-band: #edf3ee;
+  --logo-shadow: rgba(181,205,186,.16);
+  --logo-edge: #9fb4a4;
 }
 
 .brand {
