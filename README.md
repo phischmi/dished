@@ -98,6 +98,14 @@ them into recipe drafts, and a chef reviews them.
 4. **Review** under *Import → Review drafts*: approve a draft, edit it first,
    discard it, or merge it into a similar existing recipe (dished suggests
    recipes with similar titles; the draft's photos are added to it).
+5. **Skipped posts** under *Import*: posts Claude did not take for a recipe
+   and drafts you discarded keep their caption and photos. *Turn into draft*
+   makes a draft right away – a title from the caption's first line, the
+   caption as description, the photos – and opens the form for the
+   ingredients and steps (paste them as text). *Delete for good* removes the
+   post and its photos; importing the same export again does not bring it
+   back. dished before 0.4.0 dropped the photos of skipped posts: import the
+   export again and they come back.
 
 ## Claude connection (MCP)
 

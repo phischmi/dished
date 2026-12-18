@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- *Skipped posts* (under *Import*): posts the assistant did not take for a recipe and discarded drafts can be turned into a draft afterwards – title from the caption, caption as description, the post's photos – or deleted for good, so a later import of the same export does not bring them back.
+- Skipped posts keep their photos now (before, they were removed). Importing the same export again restores the photos of posts skipped by earlier versions.
+
 ## 0.3.6
 
 - App icon: the plate gets a celadon glaze (soft grey-green) instead of cream porcelain, a quiet link to the app's green.

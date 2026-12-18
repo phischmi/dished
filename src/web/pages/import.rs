@@ -17,11 +17,12 @@ use crate::{
     auth::Me,
     db::{
         self,
-        imports::{Counts, ReviewItem, similar_titles},
+        imports::{Counts, ReviewItem, SkippedPost, similar_titles},
+        recipes::{RecipeInput, Status},
         users::User,
     },
     error::{AppError, AppResult},
-    import::{Failure, Job, folder_entries, folder_entry},
+    import::{Failure, Job, drafts::title_from_caption, folder_entries, folder_entry},
     util::random_token,
     web::i18n::{Lang, Tr},
 };
@@ -44,6 +45,13 @@ impl StatusFragment {
         self.job.as_ref().map_or_else(String::new, |j| {
             (self.t.import_media)(j.photos as i64, j.videos as i64, j.media_failed as i64)
         })
+    }
+
+    fn restored_text(&self) -> String {
+        match &self.job {
+            Some(j) if j.restored > 0 => (self.t.import_restored)(j.restored as i64),
+            _ => String::new(),
+        }
     }
 
     fn failure_text(&self) -> String {
@@ -375,4 +383,125 @@ pub async fn merge(
         return Err(AppError::NotFound);
     }
     Ok(done(&headers, lang.tr().review_merged))
+}
+
+// ---------------------------------------------------------------------------
+// Skipped posts: turn into a draft by hand, or delete for good
+
+pub struct SkippedCard {
+    pub post: SkippedPost,
+    pub posted: String,
+    pub status: &'static str,
+    pub reason: String,
+}
+
+#[derive(Template)]
+#[template(path = "skipped.html")]
+struct SkippedPage {
+    t: &'static Tr,
+    lang: Lang,
+    title: String,
+    nav: &'static str,
+    me: Option<User>,
+    flash: Flash,
+    cards: Vec<SkippedCard>,
+    total: i64,
+}
+
+const SKIPPED_PAGE: i64 = 50;
+
+pub async fn skipped(
+    State(s): State<AppState>,
+    lang: Lang,
+    me: Me,
+    Query(flash): Query<Flash>,
+) -> AppResult<Response> {
+    me.chef()?;
+    let t = lang.tr();
+    let cards = db::imports::skipped_list(&s.db, SKIPPED_PAGE)
+        .await?
+        .into_iter()
+        .map(|post| SkippedCard {
+            posted: post
+                .posted_at
+                .map(|ts| (t.posted_on)(&lang.day(ts)))
+                .unwrap_or_default(),
+            status: if post.status == "skipped" {
+                t.import_count_skipped
+            } else {
+                t.import_count_not_recipe
+            },
+            reason: if post.note.is_empty() {
+                String::new()
+            } else {
+                (t.skipped_reason)(&post.note)
+            },
+            post,
+        })
+        .collect();
+    render(&SkippedPage {
+        t,
+        lang,
+        title: t.skipped_title.into(),
+        nav: "import",
+        me: Some(me.0),
+        flash,
+        cards,
+        total: db::imports::skipped_count(&s.db).await?,
+    })
+}
+
+/// Make a draft of a skipped post right away: a title from the caption, the
+/// caption as description and the post's photos. The chef adds the rest in
+/// the form, which opens next.
+pub async fn skipped_to_draft(
+    State(s): State<AppState>,
+    lang: Lang,
+    me: Me,
+    Path(id): Path<i64>,
+) -> AppResult<Response> {
+    me.chef()?;
+    let t = lang.tr();
+    let post = db::imports::skipped_post(&s.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let title = title_from_caption(&post.caption).unwrap_or_else(|| {
+        (t.untitled_post)(&post.posted_at.map(|ts| lang.day(ts)).unwrap_or_default())
+    });
+    let input = RecipeInput {
+        title,
+        description: post.caption.trim().to_string(),
+        servings: db::settings::household(&s.db).await?.default_servings,
+        tags: Vec::new(),
+        status: Some(Status::Draft),
+        ingredients: Vec::new(),
+        steps: Vec::new(),
+    };
+    let rid = db::imports::to_draft(&s.db, id, &input)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    Ok(redirect_ok(
+        &format!("/recipes/{rid}/edit"),
+        t.draft_from_post,
+    ))
+}
+
+pub async fn skipped_delete(
+    State(s): State<AppState>,
+    lang: Lang,
+    me: Me,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> AppResult<Response> {
+    me.chef()?;
+    let files = db::imports::delete_post(&s.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    s.images.remove(&files).await;
+    let msg = lang.tr().post_deleted;
+    if headers.contains_key("hx-request") {
+        Ok(Html("").into_response())
+    } else {
+        Ok(redirect_ok("/import/skipped", msg))
+    }
 }
