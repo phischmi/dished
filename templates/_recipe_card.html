@@ -1,0 +1,12 @@
+    {% if let Some(th) = c.thumb %}
+    <span class="recipe-photo"><img src="/images/thumbs/{{ th }}" alt="" loading="lazy"></span>
+    {% else %}
+    <span class="recipe-photo placeholder" aria-hidden="true">{% include "_logo.html" %}</span>
+    {% endif %}
+    <span class="recipe-body">
+      <span class="recipe-title">{{ c.title }}</span>
+      <span class="chips">
+        {% if c.status == "draft" %}<span class="badge warn">{{ t.draft }}</span>{% endif %}
+        {% for tg in c.tag_list() %}<span class="badge">{{ tg }}</span>{% endfor %}
+      </span>
+    </span>

@@ -217,6 +217,18 @@ pub static TR: Tr = Tr {
     delete_for_good_confirm: "Diesen Post samt Fotos endgültig löschen?",
     post_deleted: "Post gelöscht.",
     draft_from_post: "Entwurf aus dem Post angelegt. Trag Zutaten und Schritte ein – du kannst sie aus der Beschreibung als Text einfügen.",
+    publish: "Veröffentlichen",
+    save_draft: "Als Entwurf speichern",
+    select: "Auswählen",
+    select_all: "Alle auswählen",
+    select_end: "Fertig",
+    select_hint: "Tippe die Rezepte an, die du bearbeiten willst.",
+    selected: "ausgewählt",
+    bulk_edit: "Nacheinander bearbeiten",
+    bulk_delete_confirm: "Die ausgewählten Rezepte endgültig löschen?",
+    nothing_selected: "Nichts ausgewählt.",
+    queue_skip: "Überspringen",
+    queue_stop: "Beenden",
 
     nav_plan: "Plan",
     format_day_month: "%d.%m.",
@@ -539,6 +551,32 @@ pub static TR: Tr = Tr {
             "Fotos für 1 übersprungenen Post wiederhergestellt.".into()
         } else {
             format!("Fotos für {n} übersprungene Posts wiederhergestellt.")
+        }
+    },
+    drafts_work: |n| format!("Entwürfe abarbeiten ({n})"),
+    queue_progress: |pos, of| format!("Rezept {pos} von {of}"),
+    queue_done: |n| {
+        if n == 1 {
+            "Fertig: Das Rezept ist durch.".into()
+        } else {
+            format!("Fertig: Alle {n} Rezepte sind durch.")
+        }
+    },
+    recipe_published: |title| format!("„{title}“ veröffentlicht."),
+    recipe_saved_draft: |title| format!("„{title}“ als Entwurf gespeichert."),
+    recipe_saved_named: |title| format!("„{title}“ gespeichert."),
+    recipes_published: |n| {
+        if n == 1 {
+            "1 Rezept veröffentlicht.".into()
+        } else {
+            format!("{n} Rezepte veröffentlicht.")
+        }
+    },
+    recipes_deleted: |n| {
+        if n == 1 {
+            "1 Rezept gelöscht.".into()
+        } else {
+            format!("{n} Rezepte gelöscht.")
         }
     },
 };

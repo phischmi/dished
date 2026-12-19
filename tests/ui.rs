@@ -68,7 +68,10 @@ async fn all_pages_render_and_escape() {
         "/recipes?q=pasta",
         "/recipes?tag=pasta",
         "/recipes?drafts=1",
+        "/recipes?select=1",
+        "/recipes?drafts=1&select=1&q=pasta",
         "/recipes/new",
+        &format!("/recipes/{id}/edit?queue={id}&pos=1&of=2&back=%2Frecipes"),
         &format!("/recipes/{id}"),
         &format!("/recipes/{id}?servings=5"),
         &format!("/recipes/{id}/edit"),
@@ -123,6 +126,20 @@ async fn all_pages_render_and_escape() {
     }
     let resp = get(&app, &chef, "/").await;
     assert_eq!(location(&resp), "/plan");
+
+    // iOS fetches the home screen icon from the root, without a session.
+    for path in [
+        "/apple-touch-icon.png",
+        "/apple-touch-icon-precomposed.png",
+        "/favicon.ico",
+    ] {
+        let resp = get_as(&app, None, path).await;
+        assert_eq!(resp.status(), StatusCode::OK, "{path}");
+        assert_eq!(resp.headers()[header::CONTENT_TYPE], "image/png", "{path}");
+    }
+    let html = body(get_as(&app, None, "/login").await).await;
+    assert!(html.contains(r#"<link rel="apple-touch-icon" sizes="180x180""#));
+    assert!(html.contains(r#"name="apple-mobile-web-app-title" content="dished""#));
 }
 
 #[tokio::test]
@@ -287,6 +304,7 @@ async fn guests_browse_but_do_not_edit() {
         "/import/review",
         "/import/status",
         "/import/skipped",
+        "/recipes/queue",
     ] {
         assert_eq!(
             get(&app, &guest, path).await.status(),
@@ -306,6 +324,7 @@ async fn guests_browse_but_do_not_edit() {
         "/import/skipped/1/draft",
         "/import/skipped/1/delete",
         "/settings/clients/revoke",
+        "/recipes/bulk",
     ] {
         let resp = post_form(
             &app,
@@ -669,4 +688,257 @@ async fn guest_role_label_is_translated() {
     let html = body(resp).await;
     assert!(html.contains("Küchenchef"));
     assert!(html.contains("Gast"));
+}
+
+/// The `ok` message of a redirect is dropped, the rest is compared.
+fn without_flash(loc: &str) -> &str {
+    loc.split_once("ok=")
+        .map(|(a, _)| a.trim_end_matches(['&', '?']))
+        .unwrap_or(loc)
+}
+
+#[tokio::test]
+async fn drafts_are_worked_through_one_after_another() {
+    let t = common::setup().await;
+    let app = t.app();
+    let chef = t.chef().await;
+    let a = add_recipe(&app, &chef, "Alpha", "draft").await;
+    let b = add_recipe(&app, &chef, "Beta", "draft").await;
+    let c = add_recipe(&app, &chef, "Gamma", "draft").await;
+    let p = add_recipe(&app, &chef, "Pasta", "published").await;
+    let is_draft = |id| {
+        let db = t.db.clone();
+        async move {
+            db::recipes::get(&db, id)
+                .await
+                .unwrap()
+                .map(|r| r.is_draft())
+        }
+    };
+
+    // Drafts open straight in the form, which leads back to the list.
+    let html = body(get(&app, &chef, "/recipes?drafts=1").await).await;
+    assert!(
+        html.contains(&format!(
+            r#"href="/recipes/{a}/edit?back=%2Frecipes%3Fdrafts%3D1""#
+        )),
+        "{html}"
+    );
+    assert!(html.contains(&format!(r#"href="/recipes/{p}""#)));
+    assert!(html.contains("/recipes/queue?back=%2Frecipes%3Fdrafts%3D1"));
+    assert!(html.contains("(3)"), "draft count on the button");
+    let form = body(get(&app, &chef, &format!("/recipes/{a}/edit")).await).await;
+    assert!(form.contains(r#"name="status" value="published""#));
+    assert!(form.contains(r#"name="status" value="draft""#));
+    assert!(
+        !form.contains("<select id=\"status\""),
+        "no status drop-down"
+    );
+
+    // "Work through drafts": all drafts, in list order.
+    let resp = get(&app, &chef, "/recipes/queue").await;
+    let loc = location(&resp);
+    assert_eq!(
+        loc,
+        format!("/recipes/{a}/edit?queue={b}%2C{c}&pos=1&of=3&back=%2Frecipes")
+    );
+    let form = body(get(&app, &chef, &loc).await).await;
+    assert!(form.contains(r#"<progress max="3" value="1""#), "{form}");
+    assert!(form.contains(&format!(
+        r#"action="/recipes/{a}?queue={b}%2C{c}&#38;pos=1&#38;of=3&#38;back=%2Frecipes""#
+    )));
+
+    // Publishing jumps to the next draft.
+    let q = format!("queue={b},{c}&pos=1&of=3&back=/recipes");
+    let fields = [
+        ("title", "Alpha"),
+        ("servings", "2"),
+        ("status", "published"),
+    ];
+    let resp = post_multipart(&app, &chef, &format!("/recipes/{a}?{q}"), &fields, &[]).await;
+    assert_eq!(
+        without_flash(&location(&resp)),
+        format!("/recipes/{b}/edit?queue={c}&pos=2&of=3&back=%2Frecipes")
+    );
+    assert!(
+        location(&resp).contains("ok=%E2%80%9CAlpha%E2%80%9D") || location(&resp).contains("Alpha")
+    );
+    assert_eq!(is_draft(a).await, Some(false));
+
+    // Deleting from the form goes on too.
+    let resp = post_form(
+        &app,
+        &chef,
+        &format!("/recipes/{b}/delete?queue={c}&pos=2&of=3&back=/recipes"),
+        &[],
+    )
+    .await;
+    assert_eq!(
+        without_flash(&location(&resp)),
+        format!("/recipes/{c}/edit?queue=&pos=3&of=3&back=%2Frecipes")
+    );
+    assert_eq!(is_draft(b).await, None);
+
+    // A recipe gone in the meantime is passed over.
+    let resp = get(
+        &app,
+        &chef,
+        &format!("/recipes/{b}/edit?queue={c}&pos=2&of=3&back=/recipes"),
+    )
+    .await;
+    assert_eq!(
+        location(&resp),
+        format!("/recipes/{c}/edit?queue=&pos=3&of=3&back=%2Frecipes")
+    );
+
+    // The last one ends the queue where it started.
+    let fields = [("title", "Gamma"), ("servings", "2"), ("status", "draft")];
+    let resp = post_multipart(
+        &app,
+        &chef,
+        &format!("/recipes/{c}?queue=&pos=3&of=3&back=/recipes"),
+        &fields,
+        &[],
+    )
+    .await;
+    assert!(
+        location(&resp).starts_with("/recipes?ok="),
+        "{}",
+        location(&resp)
+    );
+    assert_eq!(is_draft(c).await, Some(true));
+
+    // One recipe opened from a list goes back to it; other sites are refused.
+    let resp = post_multipart(
+        &app,
+        &chef,
+        &format!("/recipes/{c}?back=%2Frecipes%3Fdrafts%3D1"),
+        &fields,
+        &[],
+    )
+    .await;
+    assert!(location(&resp).starts_with("/recipes?drafts=1&ok="));
+    for evil in ["//evil.example", "https://evil.example", "/\\evil.example"] {
+        let resp = post_multipart(
+            &app,
+            &chef,
+            &format!("/recipes/{c}?back={}", urlencode(evil)),
+            &fields,
+            &[],
+        )
+        .await;
+        assert!(
+            location(&resp).starts_with(&format!("/recipes/{c}?ok=")),
+            "{evil}: {}",
+            location(&resp)
+        );
+    }
+}
+
+fn urlencode(s: &str) -> String {
+    url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
+}
+
+#[tokio::test]
+async fn selected_recipes_are_edited_published_or_deleted() {
+    let t = common::setup().await;
+    let app = t.app();
+    let chef = t.chef().await;
+    let d = add_recipe(&app, &chef, "Dal", "draft").await;
+    let e = add_recipe(&app, &chef, "Eintopf", "draft").await;
+    let f = add_recipe(&app, &chef, "Flammkuchen", "draft").await;
+    let back = "/recipes?drafts=1";
+
+    let html = body(get(&app, &chef, "/recipes?drafts=1&select=1").await).await;
+    assert!(html.contains(&format!(r#"name="ids" value="{d}""#)));
+    assert!(html.contains(r#"action="/recipes/bulk""#));
+    assert!(html.contains(r#"name="back" value="/recipes?drafts=1""#));
+
+    // Edit one by one, in the order of the selection.
+    let resp = post_form(
+        &app,
+        &chef,
+        "/recipes/bulk",
+        &[
+            ("back", back),
+            ("ids", &e.to_string()),
+            ("ids", &d.to_string()),
+            ("action", "edit"),
+        ],
+    )
+    .await;
+    assert_eq!(
+        location(&resp),
+        format!("/recipes/{e}/edit?queue={d}&pos=1&of=2&back=%2Frecipes%3Fdrafts%3D1")
+    );
+
+    // Publish.
+    let resp = post_form(
+        &app,
+        &chef,
+        "/recipes/bulk",
+        &[
+            ("back", back),
+            ("ids", &d.to_string()),
+            ("ids", &e.to_string()),
+            ("action", "publish"),
+        ],
+    )
+    .await;
+    assert!(location(&resp).starts_with("/recipes?drafts=1&ok="));
+    for id in [d, e] {
+        assert!(
+            !db::recipes::get(&t.db, id)
+                .await
+                .unwrap()
+                .unwrap()
+                .is_draft()
+        );
+    }
+    assert!(
+        db::recipes::get(&t.db, f)
+            .await
+            .unwrap()
+            .unwrap()
+            .is_draft()
+    );
+
+    // Delete, photos included.
+    let photos = db::recipes::images(&t.db, d).await.unwrap();
+    assert_eq!(photos.len(), 1);
+    let resp = post_form(
+        &app,
+        &chef,
+        "/recipes/bulk",
+        &[
+            ("back", back),
+            ("ids", &d.to_string()),
+            ("ids", &f.to_string()),
+            ("action", "delete"),
+        ],
+    )
+    .await;
+    assert!(location(&resp).starts_with("/recipes?drafts=1&ok="));
+    assert_eq!(db::recipes::count(&t.db, true).await.unwrap(), 1);
+    let resp = get(&app, &chef, &format!("/images/{}", photos[0].file)).await;
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND, "photo file removed");
+
+    // Nothing selected, or a made-up action.
+    let resp = post_form(
+        &app,
+        &chef,
+        "/recipes/bulk",
+        &[("back", back), ("action", "delete")],
+    )
+    .await;
+    assert!(location(&resp).starts_with("/recipes?drafts=1&select=1&err="));
+    let resp = post_form(
+        &app,
+        &chef,
+        "/recipes/bulk",
+        &[("ids", &e.to_string()), ("action", "explode")],
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(db::recipes::count(&t.db, true).await.unwrap(), 1);
 }

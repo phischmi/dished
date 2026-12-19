@@ -35,7 +35,15 @@ list. Pasting lines such as
 in quantity, unit and name. On the recipe page, the servings scaler rescales
 all quantities.
 
-New recipes can be saved as *draft*; drafts are visible to chefs only.
+Recipes can be saved as *draft* (*Save as draft* in the form); drafts are
+visible to chefs only. A chef opens a draft straight in the form, where
+*Publish* saves and publishes it in one go.
+
+To get through many recipes quickly, *Work through drafts* opens all drafts
+one after another: saving, publishing or deleting one jumps to the next form,
+*Skip* passes one over, *Stop* returns to the list. *Select* on the recipe list
+turns the cards into checkboxes: the selected recipes can be edited one by
+one, published or deleted together.
 
 ## Week plan and wishes
 
@@ -95,7 +103,8 @@ them into recipe drafts, and a chef reviews them.
    per post. The submission is checked as a whole – units and categories from
    fixed lists, every post of the batch exactly once – and rejected with a
    list of all problems if anything is off. Repeating it is harmless.
-4. **Review** under *Import → Review drafts*: approve a draft, edit it first,
+4. **Review** under *Import → Review drafts*: approve a draft, edit it first
+   (*Edit one by one* goes through all of them),
    discard it, or merge it into a similar existing recipe (dished suggests
    recipes with similar titles; the draft's photos are added to it).
 5. **Skipped posts** under *Import*: posts Claude did not take for a recipe

@@ -5,7 +5,13 @@
   <h1>{{ t.nav_recipes }} <span class="muted count">{{ (t.recipe_count)(total.clone()) }}</span></h1>
   {% if let Some(m) = me %}{% if m.is_chef() %}
   <div class="form-actions">
+    {% if select %}
+    <a class="btn" href="{{ here }}">{{ t.select_end }}</a>
+    {% else %}
+    {% if draft_count > 0 %}<a class="btn" href="{{ self.queue_href() }}">{{ (t.drafts_work)(draft_count.clone()) }}</a>{% endif %}
+    {% if !cards.is_empty() %}<a class="btn" href="{{ self.select_href() }}">{{ t.select }}</a>{% endif %}
     <a class="btn primary" href="/recipes/new">{{ t.recipe_new }}</a>
+    {% endif %}
   </div>
   {% endif %}{% endif %}
 </div>
@@ -27,23 +33,34 @@
 {% if cards.is_empty() %}
 <div class="card empty"><p>{% if total == 0 %}{{ t.no_recipes }}{% else %}{{ t.no_recipes_found }}{% endif %}</p></div>
 {% else %}
+{% if select %}
+<form method="post" action="/recipes/bulk" class="bulk-form" data-busy>
+  <input type="hidden" name="back" value="{{ here }}">
+  <p class="muted">{{ t.select_hint }}</p>
+  <div class="recipe-grid">
+    {% for c in cards %}
+    <label class="recipe-card selectable">
+      <input type="checkbox" name="ids" value="{{ c.id }}" class="pick" aria-label="{{ c.title }}">
+      {% include "_recipe_card.html" %}
+    </label>
+    {% endfor %}
+  </div>
+  <div class="form-actions sticky-actions bulk-bar">
+    <span class="bulk-count"><strong data-selected-count>0</strong> {{ t.selected }}</span>
+    <button type="button" class="sm ghost" data-select-all>{{ t.select_all }}</button>
+    <button class="primary" type="submit" name="action" value="edit">{{ t.bulk_edit }}</button>
+    <button type="submit" name="action" value="publish">{{ t.publish }}</button>
+    <button class="danger" type="submit" name="action" value="delete" data-confirm="{{ t.bulk_delete_confirm }}">{{ t.delete }}</button>
+  </div>
+</form>
+{% else %}
 <div class="recipe-grid">
   {% for c in cards %}
-  <a class="recipe-card" href="/recipes/{{ c.id }}">
-    {% if let Some(th) = c.thumb %}
-    <span class="recipe-photo"><img src="/images/thumbs/{{ th }}" alt="" loading="lazy"></span>
-    {% else %}
-    <span class="recipe-photo placeholder" aria-hidden="true">{% include "_logo.html" %}</span>
-    {% endif %}
-    <span class="recipe-body">
-      <span class="recipe-title">{{ c.title }}</span>
-      <span class="chips">
-        {% if c.status == "draft" %}<span class="badge warn">{{ t.draft }}</span>{% endif %}
-        {% for tg in c.tag_list() %}<span class="badge">{{ tg }}</span>{% endfor %}
-      </span>
-    </span>
+  <a class="recipe-card" href="{{ self.card_href(c) }}">
+    {% include "_recipe_card.html" %}
   </a>
   {% endfor %}
 </div>
+{% endif %}
 {% endif %}
 {% endblock %}

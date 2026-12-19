@@ -76,11 +76,11 @@ pub async fn counts(db: &Db) -> Result<Counts> {
     Ok(sqlx::query_as(
         "SELECT count(*) AS total, \
            coalesce(sum(status = 'pending'), 0) AS pending, \
-           coalesce(sum(status = 'drafted'), 0) AS drafted, \
+           coalesce(sum(status = 'drafted' AND deleted_at IS NULL), 0) AS drafted, \
            coalesce(sum(status = 'not_recipe' AND deleted_at IS NULL), 0) AS not_recipe, \
-           coalesce(sum(status = 'approved'), 0) AS approved, \
+           coalesce(sum(status = 'approved' AND deleted_at IS NULL), 0) AS approved, \
            coalesce(sum(status = 'skipped' AND deleted_at IS NULL), 0) AS skipped, \
-           coalesce(sum(status = 'merged'), 0) AS merged \
+           coalesce(sum(status = 'merged' AND deleted_at IS NULL), 0) AS merged \
          FROM import_posts",
     )
     .fetch_one(db)
