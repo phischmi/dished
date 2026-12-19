@@ -126,9 +126,8 @@ pub static TR: Tr = Tr {
     photo_invalid: "Nur Fotos im Format JPEG, PNG oder WebP.",
     no_photos: "Noch keine Fotos.",
     recipe_saved: "Rezept gespeichert.",
-    recipe_deleted: "Rezept gelöscht.",
+    recipe_deleted: "Rezept in den Papierkorb gelegt.",
     recipe_delete: "Rezept löschen",
-    recipe_delete_confirm: "Dieses Rezept mit allen Fotos löschen?",
     recipe_title_required: "Das Rezept braucht einen Titel.",
     from_instagram: "Von Instagram",
     on_instagram: "Auf Instagram ansehen",
@@ -225,7 +224,15 @@ pub static TR: Tr = Tr {
     select_hint: "Tippe die Rezepte an, die du bearbeiten willst.",
     selected: "ausgewählt",
     bulk_edit: "Nacheinander bearbeiten",
-    bulk_delete_confirm: "Die ausgewählten Rezepte endgültig löschen?",
+    trash_days: "Papierkorb",
+    trash_days_hint: "So viele Tage bleiben gelöschte Rezepte im Papierkorb, danach werden sie samt Fotos endgültig gelöscht (1–365).",
+    trash_title: "Papierkorb",
+    trash_none: "Der Papierkorb ist leer.",
+    trash_empty: "Papierkorb leeren",
+    trash_empty_confirm: "Alle Rezepte im Papierkorb samt Fotos endgültig löschen?",
+    restore: "Wiederherstellen",
+    purge_confirm: "Dieses Rezept samt Fotos endgültig löschen?",
+    recipe_purged: "Rezept endgültig gelöscht.",
     nothing_selected: "Nichts ausgewählt.",
     queue_skip: "Überspringen",
     queue_stop: "Beenden",
@@ -572,11 +579,24 @@ pub static TR: Tr = Tr {
             format!("{n} Rezepte veröffentlicht.")
         }
     },
-    recipes_deleted: |n| {
+    recipes_trashed: |n| {
         if n == 1 {
-            "1 Rezept gelöscht.".into()
+            "1 Rezept in den Papierkorb gelegt.".into()
         } else {
-            format!("{n} Rezepte gelöscht.")
+            format!("{n} Rezepte in den Papierkorb gelegt.")
+        }
+    },
+    trash_link: |n| format!("Papierkorb ({n})"),
+    trash_intro: |days| {
+        format!("Gelöschte Rezepte bleiben {days} Tage hier, danach werden sie endgültig gelöscht.")
+    },
+    trashed_on: |deleted, gone| format!("Gelöscht am {deleted} · endgültig weg ab {gone}"),
+    recipe_restored: |title| format!("„{title}“ wiederhergestellt."),
+    trash_emptied: |n| {
+        if n == 1 {
+            "1 Rezept endgültig gelöscht.".into()
+        } else {
+            format!("{n} Rezepte endgültig gelöscht.")
         }
     },
 };

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+
+- *Trash*: deleted recipes (single, selected, or from the queue of forms) go to the trash first, hidden everywhere else. From there they can be restored – with their photos, plan days and Instagram post – or deleted for good, one by one or all at once. After the trash period they are deleted for good automatically. The trash period is set in days under *Settings* and defaults to 30. Deleting no longer asks for confirmation, because it can be undone.
+- Select mode: the actions sit in a panel at the bottom with more room. On a phone, *Edit one by one* has its own row, and the actions are greyed out until a recipe is ticked.
+
 ## 0.5.0
 
 - Drafts are quicker to work through: a chef opens a draft straight in the form, and *Publish* saves and publishes it in one tap (the status drop-down is gone; *Save as draft* keeps it a draft).

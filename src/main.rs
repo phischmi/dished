@@ -115,6 +115,17 @@ async fn serve() -> Result<()> {
             }
         });
     }
+    {
+        let state = state.clone();
+        tokio::spawn(async move {
+            loop {
+                if let Err(e) = state.purge_trash().await {
+                    tracing::warn!(error = ?e, "emptying the trash failed");
+                }
+                tokio::time::sleep(Duration::from_secs(3600)).await;
+            }
+        });
+    }
 
     let shutdown = CancellationToken::new();
     let app = web::router(state, shutdown.clone());

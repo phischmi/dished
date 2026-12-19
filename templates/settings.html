@@ -15,6 +15,11 @@
       <textarea id="staples" name="staples" rows="3">{{ h.staples.join(", ") }}</textarea>
       <div class="hint">{{ t.staples_hint }}</div>
     </div>
+    <div class="form-row">
+      <label for="trash_days">{{ t.trash_days }}</label>
+      <input id="trash_days" name="trash_days" type="number" min="1" max="365" value="{{ h.trash_days }}" class="w-auto">
+      <div class="hint">{{ t.trash_days_hint }}</div>
+    </div>
     <div class="form-actions"><button class="primary" type="submit">{{ t.save }}</button></div>
   </form>
 </div>

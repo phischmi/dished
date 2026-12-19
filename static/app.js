@@ -143,12 +143,17 @@
   // Recipe list in select mode: count the picked cards, "Select all".
   function countPicked(form) {
     var out = form && form.querySelector("[data-selected-count]");
-    if (out) out.textContent = form.querySelectorAll("input.pick:checked").length;
+    var n = form ? form.querySelectorAll("input.pick:checked").length : 0;
+    if (out) out.textContent = n;
+    // Nothing picked: the actions wait.
+    var acts = form ? form.querySelectorAll(".bulk-actions button") : [];
+    for (var i = 0; i < acts.length; i++) acts[i].disabled = n === 0;
   }
   document.addEventListener("change", function (e) {
     if (e.target.matches && e.target.matches("input.pick")) countPicked(e.target.form);
   });
-  document.addEventListener("DOMContentLoaded", function () {
+  // pageshow also covers a page restored with its ticks by "Back".
+  window.addEventListener("pageshow", function () {
     var f = document.querySelector("form.bulk-form");
     if (f) countPicked(f);
   });

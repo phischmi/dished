@@ -30,6 +30,10 @@ pub fn routes() -> Router<AppState> {
         .route("/recipes/new", get(recipes::new_form))
         .route("/recipes/queue", get(recipes::queue_drafts))
         .route("/recipes/bulk", post(recipes::bulk))
+        .route("/recipes/trash", get(recipes::trash))
+        .route("/recipes/trash/empty", post(recipes::empty_trash))
+        .route("/recipes/{id}/restore", post(recipes::restore))
+        .route("/recipes/{id}/purge", post(recipes::purge))
         .route("/recipes/{id}", get(recipes::detail).post(recipes::update))
         .route("/recipes/{id}/edit", get(recipes::edit_form))
         .route(

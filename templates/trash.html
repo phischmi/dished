@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<div class="page-head">
+  <h1>{{ t.trash_title }} <span class="muted count">{{ cards.len() }}</span></h1>
+  <div class="form-actions">
+    {% if !cards.is_empty() %}
+    <form method="post" action="/recipes/trash/empty" class="inline" data-confirm="{{ t.trash_empty_confirm }}">
+      <button class="danger" type="submit">{{ t.trash_empty }}</button>
+    </form>
+    {% endif %}
+    <a class="btn" href="/recipes">{{ t.back }}</a>
+  </div>
+</div>
+<p class="muted">{{ (t.trash_intro)(days.clone()) }} <a href="/settings">{{ t.nav_settings }}</a></p>
+{% if cards.is_empty() %}
+<div class="card empty"><p>{{ t.trash_none }}</p></div>
+{% else %}
+<div class="review-list">
+  {% for c in cards %}
+  <article class="card review-card">
+    <div class="review-head">
+      {% if let Some(th) = c.thumb %}
+      <img class="review-thumb" src="/images/thumbs/{{ th }}" alt="" loading="lazy">
+      {% else %}
+      <span class="review-thumb placeholder" aria-hidden="true">{% include "_logo.html" %}</span>
+      {% endif %}
+      <div>
+        <h2>{{ c.title }}{% if c.draft %} <span class="badge warn">{{ t.draft }}</span>{% endif %}</h2>
+        <p class="muted small">{{ c.when }}</p>
+      </div>
+    </div>
+    <div class="form-actions">
+      <form method="post" action="/recipes/{{ c.id }}/restore" class="inline">
+        <button class="primary" type="submit">{{ t.restore }}</button>
+      </form>
+      <form method="post" action="/recipes/{{ c.id }}/purge" class="inline" data-confirm="{{ t.purge_confirm }}">
+        <button class="danger" type="submit">{{ t.delete_for_good }}</button>
+      </form>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

@@ -51,6 +51,7 @@ struct ListPage {
     /// Select mode: cards are checkboxes for the bulk actions.
     select: bool,
     draft_count: i64,
+    trash_count: i64,
     /// This list's URL (without select mode), to come back to.
     here: String,
 }
@@ -132,6 +133,11 @@ pub async fn list(
         select: me.is_chef() && q.select.is_some(),
         draft_count: if me.is_chef() {
             db::recipes::draft_count(&s.db).await?
+        } else {
+            0
+        },
+        trash_count: if me.is_chef() {
+            db::recipes::trash_count(&s.db).await?
         } else {
             0
         },
@@ -847,8 +853,7 @@ pub async fn delete(
     Query(q): Query<QueueQuery>,
 ) -> AppResult<Response> {
     me.chef()?;
-    let files = db::recipes::delete(&s.db, id).await?;
-    s.images.remove(&files).await;
+    db::recipes::trash(&s.db, id).await?;
     let t = lang.tr();
     let queue = Queue::from_query(&q);
     Ok(queue.advance(t.recipe_deleted, &(t.queue_done)(queue.of)))
@@ -931,16 +936,114 @@ pub async fn bulk(
         "delete" => {
             let mut n = 0;
             for id in ids {
-                if db::recipes::get(&s.db, id).await?.is_some() {
-                    let files = db::recipes::delete(&s.db, id).await?;
-                    s.images.remove(&files).await;
+                if db::recipes::trash(&s.db, id).await? {
                     n += 1;
                 }
             }
-            redirect_ok(&back, &(t.recipes_deleted)(n))
+            redirect_ok(&back, &(t.recipes_trashed)(n))
         }
         _ => return Err(AppError::BadRequest("unknown action".into())),
     })
+}
+
+// ---------------------------------------------------------------------------
+// Trash
+
+struct TrashCard {
+    id: i64,
+    title: String,
+    draft: bool,
+    thumb: Option<String>,
+    when: String,
+}
+
+#[derive(Template)]
+#[template(path = "trash.html")]
+struct TrashPage {
+    t: &'static Tr,
+    lang: Lang,
+    title: String,
+    nav: &'static str,
+    me: Option<User>,
+    flash: Flash,
+    cards: Vec<TrashCard>,
+    days: i64,
+}
+
+/// `GET /recipes/trash`: deleted recipes, until their time is over.
+pub async fn trash(
+    State(s): State<AppState>,
+    lang: Lang,
+    me: Me,
+    Query(flash): Query<Flash>,
+) -> AppResult<Response> {
+    me.chef()?;
+    s.purge_trash().await?;
+    let t = lang.tr();
+    let days = db::settings::household(&s.db).await?.trash_days;
+    let cards = db::recipes::trashed(&s.db)
+        .await?
+        .into_iter()
+        .map(|r| TrashCard {
+            when: (t.trashed_on)(
+                &lang.day(r.deleted_at),
+                &lang.day(r.deleted_at + days * 86_400),
+            ),
+            draft: r.status == "draft",
+            id: r.id,
+            title: r.title,
+            thumb: r.thumb,
+        })
+        .collect();
+    render(&TrashPage {
+        t,
+        lang,
+        title: t.trash_title.into(),
+        nav: "recipes",
+        me: Some(me.0),
+        flash,
+        cards,
+        days,
+    })
+}
+
+pub async fn restore(
+    State(s): State<AppState>,
+    lang: Lang,
+    me: Me,
+    Path(id): Path<i64>,
+) -> AppResult<Response> {
+    me.chef()?;
+    let title = db::recipes::restore(&s.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    Ok(redirect_ok(
+        "/recipes/trash",
+        &(lang.tr().recipe_restored)(&title),
+    ))
+}
+
+/// Delete one recipe of the trash for good.
+pub async fn purge(
+    State(s): State<AppState>,
+    lang: Lang,
+    me: Me,
+    Path(id): Path<i64>,
+) -> AppResult<Response> {
+    me.chef()?;
+    let (n, files) = db::recipes::purge(&s.db, Some(id), 0).await?;
+    if n == 0 {
+        return Err(AppError::NotFound);
+    }
+    s.images.remove(&files).await;
+    Ok(redirect_ok("/recipes/trash", lang.tr().recipe_purged))
+}
+
+pub async fn empty_trash(State(s): State<AppState>, lang: Lang, me: Me) -> AppResult<Response> {
+    me.chef()?;
+    let (n, files) = db::recipes::purge(&s.db, None, i64::MAX).await?;
+    s.images.remove(&files).await;
+    Ok(redirect_ok("/recipes/trash", &(lang.tr().trash_emptied)(n)))
 }
 
 // ---------------------------------------------------------------------------

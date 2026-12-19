@@ -107,7 +107,7 @@
   <p class="hint">{{ t.photos_hint }}</p>
 </div>
 
-<form method="post" action="/recipes/{{ id }}/delete{{ queue.suffix() }}" class="mt" data-confirm="{{ t.recipe_delete_confirm }}">
+<form method="post" action="/recipes/{{ id }}/delete{{ queue.suffix() }}" class="mt">
   <button class="danger sm" type="submit">{{ t.recipe_delete }}</button>
 </form>
 {% endif %}

@@ -480,8 +480,25 @@ a.recipe-card:hover, .recipe-card.selectable:hover { border-color: var(--accent)
 }
 .recipe-card.selectable:has(.pick:checked) { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
 .recipe-card.selectable:has(.pick:checked) .recipe-photo { opacity: .8; }
-.bulk-bar { align-items: center; }
-.bulk-count { margin-right: auto; font-variant-numeric: tabular-nums; }
+/* Select mode: a panel at the bottom with the count and the actions */
+.bulk-bar {
+  position: sticky; bottom: 0; z-index: 5; display: grid; gap: .6rem; margin-top: 1rem;
+  padding: .75rem .9rem calc(.75rem + env(safe-area-inset-bottom));
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: 0 -4px 18px rgba(0, 0, 0, .12);
+}
+.bulk-top { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.bulk-count { font-variant-numeric: tabular-nums; }
+.bulk-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.bulk-actions button { width: 100%; justify-content: center; }
+.bulk-actions .primary { grid-column: 1 / -1; }
+.bulk-actions button:disabled { opacity: .45; cursor: default; }
+@media (min-width: 640px) {
+  .bulk-actions { grid-template-columns: 2fr 1fr 1fr; }
+  .bulk-actions .primary { grid-column: auto; }
+}
+.trash-link { margin: 1.4rem 0 0; text-align: center; font-size: .92rem; }
+.trash-link a { color: var(--muted); }
 .queue-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .7rem; margin: 0 0 1rem;
   padding: .6rem .8rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--accent-soft);

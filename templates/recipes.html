@@ -45,12 +45,16 @@
     </label>
     {% endfor %}
   </div>
-  <div class="form-actions sticky-actions bulk-bar">
-    <span class="bulk-count"><strong data-selected-count>0</strong> {{ t.selected }}</span>
-    <button type="button" class="sm ghost" data-select-all>{{ t.select_all }}</button>
-    <button class="primary" type="submit" name="action" value="edit">{{ t.bulk_edit }}</button>
-    <button type="submit" name="action" value="publish">{{ t.publish }}</button>
-    <button class="danger" type="submit" name="action" value="delete" data-confirm="{{ t.bulk_delete_confirm }}">{{ t.delete }}</button>
+  <div class="bulk-bar">
+    <div class="bulk-top">
+      <span class="bulk-count"><strong data-selected-count>0</strong> {{ t.selected }}</span>
+      <button type="button" class="sm ghost" data-select-all>{{ t.select_all }}</button>
+    </div>
+    <div class="bulk-actions">
+      <button class="primary" type="submit" name="action" value="edit">{{ t.bulk_edit }}</button>
+      <button type="submit" name="action" value="publish">{{ t.publish }}</button>
+      <button class="danger" type="submit" name="action" value="delete">{{ t.delete }}</button>
+    </div>
   </div>
 </form>
 {% else %}
@@ -62,5 +66,8 @@
   {% endfor %}
 </div>
 {% endif %}
+{% endif %}
+{% if trash_count > 0 && !select %}
+<p class="trash-link"><a href="/recipes/trash">{{ (t.trash_link)(trash_count.clone()) }}</a></p>
 {% endif %}
 {% endblock %}
