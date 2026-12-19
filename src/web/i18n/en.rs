@@ -217,6 +217,18 @@ pub static TR: Tr = Tr {
     delete_for_good_confirm: "Delete this post with its photos for good?",
     post_deleted: "Post deleted.",
     draft_from_post: "Draft created from the post. Add the ingredients and steps – you can paste them from the description as text.",
+    publish: "Publish",
+    save_draft: "Save as draft",
+    select: "Select",
+    select_all: "Select all",
+    select_end: "Done",
+    select_hint: "Tap the recipes you want to work on.",
+    selected: "selected",
+    bulk_edit: "Edit one by one",
+    bulk_delete_confirm: "Delete the selected recipes for good?",
+    nothing_selected: "Nothing selected.",
+    queue_skip: "Skip",
+    queue_stop: "Stop",
 
     nav_plan: "Plan",
     format_day_month: "%b %-d",
@@ -542,6 +554,32 @@ pub static TR: Tr = Tr {
             "Photos restored for 1 skipped post.".into()
         } else {
             format!("Photos restored for {n} skipped posts.")
+        }
+    },
+    drafts_work: |n| format!("Work through drafts ({n})"),
+    queue_progress: |pos, of| format!("Recipe {pos} of {of}"),
+    queue_done: |n| {
+        if n == 1 {
+            "Done: the recipe is through.".into()
+        } else {
+            format!("Done: all {n} recipes are through.")
+        }
+    },
+    recipe_published: |title| format!("“{title}” published."),
+    recipe_saved_draft: |title| format!("“{title}” saved as draft."),
+    recipe_saved_named: |title| format!("“{title}” saved."),
+    recipes_published: |n| {
+        if n == 1 {
+            "1 recipe published.".into()
+        } else {
+            format!("{n} recipes published.")
+        }
+    },
+    recipes_deleted: |n| {
+        if n == 1 {
+            "1 recipe deleted.".into()
+        } else {
+            format!("{n} recipes deleted.")
         }
     },
 };

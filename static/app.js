@@ -140,16 +140,37 @@
     if (input.matches("[data-auto-submit]") && input.form) input.form.submit();
   });
 
+  // Recipe list in select mode: count the picked cards, "Select all".
+  function countPicked(form) {
+    var out = form && form.querySelector("[data-selected-count]");
+    if (out) out.textContent = form.querySelectorAll("input.pick:checked").length;
+  }
+  document.addEventListener("change", function (e) {
+    if (e.target.matches && e.target.matches("input.pick")) countPicked(e.target.form);
+  });
+  document.addEventListener("DOMContentLoaded", function () {
+    var f = document.querySelector("form.bulk-form");
+    if (f) countPicked(f);
+  });
+
   document.addEventListener("click", function (e) {
     var t = e.target.closest && e.target.closest("[data-add-row]");
     if (t) addRow(t.getAttribute("data-add-row"));
+    var all = e.target.closest && e.target.closest("[data-select-all]");
+    if (all && all.form) {
+      var picks = all.form.querySelectorAll("input.pick");
+      var none = all.form.querySelectorAll("input.pick:checked").length < picks.length;
+      for (var i = 0; i < picks.length; i++) picks[i].checked = none;
+      countPicked(all.form);
+    }
   });
 
   document.addEventListener("submit", function (e) {
     var f = e.target;
     // htmx forms ask with hx-confirm and have handled the event already.
     if (e.defaultPrevented) return;
-    var msg = f.getAttribute("data-confirm");
+    // A button may ask for itself (bulk delete next to bulk edit).
+    var msg = (e.submitter && e.submitter.getAttribute("data-confirm")) || f.getAttribute("data-confirm");
     if (msg && !window.confirm(msg)) {
       e.preventDefault();
       return;

@@ -405,13 +405,44 @@ pub async fn count(db: &Db, drafts: bool) -> Result<i64> {
     .await?)
 }
 
+/// Drafts in the order of the recipe list, for working through them.
+pub async fn draft_ids(db: &Db, limit: i64) -> Result<Vec<i64>> {
+    Ok(sqlx::query_scalar(
+        "SELECT id FROM recipes WHERE status = 'draft' ORDER BY title COLLATE NOCASE LIMIT ?",
+    )
+    .bind(limit)
+    .fetch_all(db)
+    .await?)
+}
+
+pub async fn draft_count(db: &Db) -> Result<i64> {
+    Ok(
+        sqlx::query_scalar("SELECT count(*) FROM recipes WHERE status = 'draft'")
+            .fetch_one(db)
+            .await?,
+    )
+}
+
 /// Delete a recipe; returns its photos so the caller can remove the files.
+/// Instagram posts it came from are marked deleted, so a new import of the
+/// same export does not bring them back.
 pub async fn delete(db: &Db, id: i64) -> Result<Vec<Stored>> {
     let imgs = images(db, id).await?;
+    let mut tx = begin_write(db).await?;
+    sqlx::query(
+        "UPDATE import_posts SET deleted_at = ?, updated_at = ? \
+         WHERE recipe_id = ? AND deleted_at IS NULL",
+    )
+    .bind(now())
+    .bind(now())
+    .bind(id)
+    .execute(&mut *tx)
+    .await?;
     sqlx::query("DELETE FROM recipes WHERE id = ?")
         .bind(id)
-        .execute(db)
+        .execute(&mut *tx)
         .await?;
+    tx.commit().await?;
     Ok(imgs
         .into_iter()
         .map(|i| Stored {

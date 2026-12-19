@@ -795,6 +795,18 @@ async fn import_mcp_drafts_and_review() {
         .await
         .unwrap();
     assert!(html.contains("Claude") && html.contains("/mcp"));
+
+    // Deleting an imported recipe takes its post out of the counts.
+    let before = db::imports::counts(&s.state.db).await.unwrap().approved;
+    let r = s
+        .post(&chef, &format!("/recipes/{spaetzle}/delete"))
+        .send()
+        .await
+        .unwrap();
+    assert!(r.status().is_redirection());
+    let c = db::imports::counts(&s.state.db).await.unwrap();
+    assert_eq!(c.approved, before - 1);
+
     let chef_id = db::users::by_username(&s.state.db, "chef")
         .await
         .unwrap()

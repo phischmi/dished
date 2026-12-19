@@ -102,6 +102,9 @@ pub fn router(state: AppState, shutdown: CancellationToken) -> Router {
         .route("/healthz", get(healthz))
         .route("/static/{file}", get(static_file))
         .route("/sw.js", get(service_worker))
+        .route("/apple-touch-icon.png", get(touch_icon))
+        .route("/apple-touch-icon-precomposed.png", get(touch_icon))
+        .route("/favicon.ico", get(touch_icon))
         .layer(SetResponseHeaderLayer::if_not_present(
             header::X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),
@@ -197,6 +200,20 @@ async fn service_worker() -> Response {
             (header::CACHE_CONTROL, "no-cache"),
         ],
         include_bytes!("../../static/sw.js").as_slice(),
+    )
+        .into_response()
+}
+
+/// iOS looks for the home screen icon at these fixed root URLs when it does
+/// not use the `<link>` of the page (or cannot fetch it), so they are public
+/// and revalidated like the service worker.
+async fn touch_icon() -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        include_bytes!("../../static/apple-touch-icon.png").as_slice(),
     )
         .into_response()
 }

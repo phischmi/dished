@@ -3,7 +3,10 @@
 {% include "_flash.html" %}
 <div class="page-head">
   <h1>{{ t.review_title }} <span class="muted count">{{ total }}</span></h1>
-  <div class="form-actions"><a class="btn" href="/import">{{ t.back }}</a></div>
+  <div class="form-actions">
+    {% if !cards.is_empty() %}<a class="btn primary" href="/recipes/queue?back=%2Fimport%2Freview">{{ t.bulk_edit }}</a>{% endif %}
+    <a class="btn" href="/import">{{ t.back }}</a>
+  </div>
 </div>
 <p class="muted">{{ t.review_intro }}</p>
 {% if cards.is_empty() %}
@@ -19,7 +22,7 @@
       <span class="review-thumb placeholder" aria-hidden="true">{% include "_logo.html" %}</span>
       {% endif %}
       <div>
-        <h2><a href="/recipes/{{ c.item.recipe_id }}">{{ c.item.title }}</a></h2>
+        <h2><a href="/recipes/{{ c.item.recipe_id }}/edit?back=%2Fimport%2Freview">{{ c.item.title }}</a></h2>
         <p class="muted small">{{ (t.review_counts)(c.item.ingredients.clone(), c.item.steps.clone(), c.item.photos.clone()) }} · {{ (t.servings_count)(c.item.servings.clone()) }}{% if !c.posted.is_empty() %} · {{ c.posted }}{% endif %}</p>
       </div>
     </div>
@@ -51,7 +54,7 @@
             hx-post="/import/review/{{ c.item.recipe_id }}/approve" hx-target="#draft-{{ c.item.recipe_id }}" hx-swap="outerHTML">
         <button class="primary" type="submit">{{ t.approve }}</button>
       </form>
-      <a class="btn" href="/recipes/{{ c.item.recipe_id }}/edit">{{ t.edit }}</a>
+      <a class="btn" href="/recipes/{{ c.item.recipe_id }}/edit?back=%2Fimport%2Freview">{{ t.edit }}</a>
       <form method="post" action="/import/review/{{ c.item.recipe_id }}/skip"
             hx-post="/import/review/{{ c.item.recipe_id }}/skip" hx-target="#draft-{{ c.item.recipe_id }}" hx-swap="outerHTML"
             data-confirm="{{ t.skip_confirm }}" hx-confirm="{{ t.skip_confirm }}">

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+- Drafts are quicker to work through: a chef opens a draft straight in the form, and *Publish* saves and publishes it in one tap (the status drop-down is gone; *Save as draft* keeps it a draft).
+- *Work through drafts (N)* on the recipe list, and *Edit one by one* on the review page, open all drafts one after another: saving, publishing or deleting jumps to the next one, with *Skip* and *Stop* and a progress bar.
+- *Select* on the recipe list: tick several recipes (or *Select all*) and edit them one by one, publish them or delete them together.
+- Deleting an imported recipe takes its Instagram post out of the import counts.
+- iOS: the home screen icon is served at the root URLs iOS also asks for (`/apple-touch-icon.png`), and the installed app is named "dished". Remove the app from the home screen and add it again to get the icon.
+- Android: the plate fills more of the app icon; the iOS icon too.
+
 ## 0.4.1
 
 - Recipes and posts without a photo show the current app icon as placeholder; browsers kept showing the old one from their cache. The placeholder now follows the app's theme like the logo in the top bar.

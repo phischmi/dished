@@ -3,7 +3,7 @@
 use askama::Template;
 use axum::{
     extract::{Multipart, Path, Query, State},
-    response::{Redirect, Response},
+    response::{IntoResponse, Redirect, Response},
 };
 use serde::Deserialize;
 
@@ -48,6 +48,31 @@ struct ListPage {
     tags: Vec<(String, i64)>,
     drafts: bool,
     total: i64,
+    /// Select mode: cards are checkboxes for the bulk actions.
+    select: bool,
+    draft_count: i64,
+    /// This list's URL (without select mode), to come back to.
+    here: String,
+}
+
+impl ListPage {
+    /// Chefs open a draft straight in the form, which leads back here.
+    fn card_href(&self, c: &Card) -> String {
+        if c.status == "draft" && self.me.as_ref().is_some_and(User::is_chef) {
+            format!("/recipes/{}/edit?{}", c.id, Queue::back_only(&self.here))
+        } else {
+            format!("/recipes/{}", c.id)
+        }
+    }
+
+    fn queue_href(&self) -> String {
+        format!("/recipes/queue?{}", Queue::back_only(&self.here))
+    }
+
+    fn select_href(&self) -> String {
+        let sep = if self.here.contains('?') { '&' } else { '?' };
+        format!("{}{sep}select=1", self.here)
+    }
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -58,6 +83,8 @@ pub struct ListQuery {
     tag: String,
     #[serde(default)]
     drafts: Option<String>,
+    #[serde(default)]
+    select: Option<String>,
     #[serde(flatten)]
     flash: Flash,
 }
@@ -81,6 +108,20 @@ pub async fn list(
     )
     .await?;
     let t = lang.tr();
+    // The serializer is not Send, so it must not live across an await.
+    let here = {
+        let mut here = url::form_urlencoded::Serializer::new(String::new());
+        if !q.q.is_empty() {
+            here.append_pair("q", &q.q);
+        }
+        if !tag.is_empty() {
+            here.append_pair("tag", &tag);
+        }
+        if drafts {
+            here.append_pair("drafts", "1");
+        }
+        here.finish()
+    };
     render(&ListPage {
         t,
         lang,
@@ -88,6 +129,17 @@ pub async fn list(
         nav: "recipes",
         total: db::recipes::count(&s.db, drafts).await?,
         tags: db::recipes::tag_counts(&s.db).await?,
+        select: me.is_chef() && q.select.is_some(),
+        draft_count: if me.is_chef() {
+            db::recipes::draft_count(&s.db).await?
+        } else {
+            0
+        },
+        here: if here.is_empty() {
+            "/recipes".into()
+        } else {
+            format!("/recipes?{here}")
+        },
         me: Some(me.0),
         flash: q.flash,
         cards,
@@ -327,6 +379,185 @@ struct FormPage {
     images: Vec<db::recipes::Image>,
     /// An empty row for "Add row" (cloned by app.js).
     template_row: Row,
+    queue: Queue,
+}
+
+impl FormPage {
+    /// Where the recipe form posts to.
+    fn action(&self) -> String {
+        match self.id {
+            Some(id) => format!("/recipes/{id}{}", self.queue.suffix()),
+            None => "/recipes".into(),
+        }
+    }
+
+    /// Cancel / stop: back to where the chef came from.
+    fn leave_href(&self) -> String {
+        match (self.id, self.queue.is_empty()) {
+            (Some(id), true) => format!("/recipes/{id}"),
+            (None, true) => "/recipes".into(),
+            _ => self.queue.back().into(),
+        }
+    }
+
+    fn progress(&self) -> String {
+        (self.t.queue_progress)(self.queue.pos, self.queue.of)
+    }
+
+    fn skip_href(&self) -> String {
+        self.queue
+            .next()
+            .unwrap_or_else(|| self.queue.back().into())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Working through several recipes
+
+/// Most recipes one queue holds (the ids travel in the URL).
+const MAX_QUEUE: usize = 100;
+
+/// Recipes the chef edits one after another: the ids still to come, the
+/// position of the current one, and the page to return to. It travels in
+/// the query string of the form, so it survives saving and photo uploads.
+#[derive(Debug, Default, Clone)]
+pub struct Queue {
+    rest: Vec<i64>,
+    pos: i64,
+    of: i64,
+    back: String,
+}
+
+/// The query string of the recipe form; all strings, because `Flash` is
+/// flattened in.
+#[derive(Debug, Default, Deserialize)]
+pub struct QueueQuery {
+    #[serde(default)]
+    queue: String,
+    #[serde(default)]
+    pos: String,
+    #[serde(default)]
+    of: String,
+    #[serde(default)]
+    back: String,
+    #[serde(flatten)]
+    flash: Flash,
+}
+
+/// A local path to return to; anything else falls back to the list.
+fn safe_back(back: &str) -> String {
+    if back.starts_with('/') && !back.starts_with("//") && !back.contains('\\') {
+        back.to_string()
+    } else {
+        String::new()
+    }
+}
+
+impl Queue {
+    fn from_query(q: &QueueQuery) -> Queue {
+        let rest: Vec<i64> = q
+            .queue
+            .split(',')
+            .filter_map(|v| v.trim().parse().ok())
+            .take(MAX_QUEUE)
+            .collect();
+        let of = q.of.parse().unwrap_or(0).clamp(0, MAX_QUEUE as i64);
+        Queue {
+            pos: q.pos.parse().unwrap_or(1).clamp(1, of.max(1)),
+            of,
+            rest,
+            back: safe_back(&q.back),
+        }
+    }
+
+    /// A queue over `ids`; the first one is the current recipe.
+    fn start(ids: &[i64], back: &str) -> Option<(i64, Queue)> {
+        let ids = &ids[..ids.len().min(MAX_QUEUE)];
+        let (first, rest) = ids.split_first()?;
+        Some((
+            *first,
+            Queue {
+                rest: rest.to_vec(),
+                pos: 1,
+                of: ids.len() as i64,
+                back: safe_back(back),
+            },
+        ))
+    }
+
+    /// Only a way back (a single recipe opened from a list).
+    fn back_only(back: &str) -> String {
+        url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("back", back)
+            .finish()
+    }
+
+    /// No queue and no way back: the plain form.
+    fn is_empty(&self) -> bool {
+        self.of == 0 && self.back.is_empty()
+    }
+
+    fn active(&self) -> bool {
+        self.of > 0
+    }
+
+    fn back(&self) -> &str {
+        if self.back.is_empty() {
+            "/recipes"
+        } else {
+            &self.back
+        }
+    }
+
+    fn query(&self) -> String {
+        let mut q = url::form_urlencoded::Serializer::new(String::new());
+        if self.active() {
+            let rest: Vec<String> = self.rest.iter().map(i64::to_string).collect();
+            q.append_pair("queue", &rest.join(","))
+                .append_pair("pos", &self.pos.to_string())
+                .append_pair("of", &self.of.to_string());
+        }
+        if !self.back.is_empty() {
+            q.append_pair("back", &self.back);
+        }
+        q.finish()
+    }
+
+    /// `?…` to append to a URL, or nothing.
+    fn suffix(&self) -> String {
+        if self.is_empty() {
+            String::new()
+        } else {
+            format!("?{}", self.query())
+        }
+    }
+
+    /// The form of the given recipe with this queue.
+    fn edit_url(&self, id: i64) -> String {
+        format!("/recipes/{id}/edit{}", self.suffix())
+    }
+
+    /// The form of the next recipe, if there is one.
+    fn next(&self) -> Option<String> {
+        let (next, rest) = self.rest.split_first()?;
+        let q = Queue {
+            rest: rest.to_vec(),
+            pos: self.pos + 1,
+            of: self.of,
+            back: self.back.clone(),
+        };
+        Some(q.edit_url(*next))
+    }
+
+    /// After the current recipe is done (saved or deleted): the next form
+    /// with `msg`, or the way back with `last` at the end of a queue.
+    fn advance(&self, msg: &str, last: &str) -> Response {
+        match self.next() {
+            Some(next) => redirect_ok(&next, msg),
+            None if self.active() => redirect_ok(self.back(), last),
+            None => redirect_ok(self.back(), msg),
+        }
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -339,6 +570,7 @@ fn form_page(
     error: Option<String>,
     images: Vec<db::recipes::Image>,
     flash: Flash,
+    queue: Queue,
 ) -> AppResult<Response> {
     render(&FormPage {
         t,
@@ -357,6 +589,7 @@ fn form_page(
         error,
         images,
         template_row: row(t, usize::MAX, None),
+        queue,
     })
 }
 
@@ -377,6 +610,7 @@ pub async fn new_form(State(s): State<AppState>, lang: Lang, me: Me) -> AppResul
         None,
         vec![],
         Flash::default(),
+        Queue::default(),
     )
 }
 
@@ -385,12 +619,20 @@ pub async fn edit_form(
     lang: Lang,
     me: Me,
     Path(id): Path<i64>,
-    Query(flash): Query<Flash>,
+    Query(q): Query<QueueQuery>,
 ) -> AppResult<Response> {
     me.chef()?;
-    let r = db::recipes::full(&s.db, id)
-        .await?
-        .ok_or(AppError::NotFound)?;
+    let queue = Queue::from_query(&q);
+    let Some(r) = db::recipes::full(&s.db, id).await? else {
+        // Deleted in the meantime: go on with the next one.
+        if queue.active() {
+            return Ok(match queue.next() {
+                Some(next) => Redirect::to(&next).into_response(),
+                None => Redirect::to(queue.back()).into_response(),
+            });
+        }
+        return Err(AppError::NotFound);
+    };
     let input = RecipeInput {
         title: r.recipe.title.clone(),
         description: r.recipe.description.clone(),
@@ -409,7 +651,8 @@ pub async fn edit_form(
         FormValues::new(t, &input, r.recipe.is_draft()),
         None,
         r.images,
-        flash,
+        q.flash,
+        queue,
     )
 }
 
@@ -515,7 +758,7 @@ pub async fn create(
     m: Multipart,
 ) -> AppResult<Response> {
     me.chef()?;
-    save(s, lang, me, None, m).await
+    save(s, lang, me, None, Queue::default(), m).await
 }
 
 pub async fn update(
@@ -523,13 +766,14 @@ pub async fn update(
     lang: Lang,
     me: Me,
     Path(id): Path<i64>,
+    Query(q): Query<QueueQuery>,
     m: Multipart,
 ) -> AppResult<Response> {
     me.chef()?;
     db::recipes::get(&s.db, id)
         .await?
         .ok_or(AppError::NotFound)?;
-    save(s, lang, me, Some(id), m).await
+    save(s, lang, me, Some(id), Queue::from_query(&q), m).await
 }
 
 async fn save(
@@ -537,6 +781,7 @@ async fn save(
     lang: Lang,
     me: Me,
     id: Option<i64>,
+    queue: Queue,
     m: Multipart,
 ) -> AppResult<Response> {
     let t = lang.tr();
@@ -558,8 +803,15 @@ async fn save(
             Some(t.recipe_title_required.into()),
             images,
             Flash::default(),
+            queue,
         );
     }
+    let was_draft = match id {
+        Some(id) => db::recipes::get(&s.db, id)
+            .await?
+            .is_some_and(|r| r.is_draft()),
+        None => false,
+    };
     let id = match id {
         Some(id) => {
             db::recipes::update(&s.db, id, &input).await?;
@@ -571,12 +823,20 @@ async fn save(
         None => db::recipes::create(&s.db, &input, &Origin::default()).await?,
     };
     let (_, rejected) = store_photos(&s, id, f.photos).await?;
-    let to = format!("/recipes/{id}");
-    Ok(if rejected {
-        redirect_err(&format!("/recipes/{id}/edit"), t.photo_invalid)
+    if rejected {
+        return Ok(redirect_err(&queue.edit_url(id), t.photo_invalid));
+    }
+    if queue.is_empty() {
+        return Ok(redirect_ok(&format!("/recipes/{id}"), t.recipe_saved));
+    }
+    let msg = if input.status == Some(Status::Draft) {
+        (t.recipe_saved_draft)(&input.title)
+    } else if was_draft {
+        (t.recipe_published)(&input.title)
     } else {
-        redirect_ok(&to, t.recipe_saved)
-    })
+        (t.recipe_saved_named)(&input.title)
+    };
+    Ok(queue.advance(&msg, &(t.queue_done)(queue.of)))
 }
 
 pub async fn delete(
@@ -584,11 +844,103 @@ pub async fn delete(
     lang: Lang,
     me: Me,
     Path(id): Path<i64>,
+    Query(q): Query<QueueQuery>,
 ) -> AppResult<Response> {
     me.chef()?;
     let files = db::recipes::delete(&s.db, id).await?;
     s.images.remove(&files).await;
-    Ok(redirect_ok("/recipes", lang.tr().recipe_deleted))
+    let t = lang.tr();
+    let queue = Queue::from_query(&q);
+    Ok(queue.advance(t.recipe_deleted, &(t.queue_done)(queue.of)))
+}
+
+// ---------------------------------------------------------------------------
+// Several recipes at once
+
+/// `GET /recipes/queue`: work through all drafts, one form after another.
+pub async fn queue_drafts(
+    State(s): State<AppState>,
+    lang: Lang,
+    me: Me,
+    Query(q): Query<QueueQuery>,
+) -> AppResult<Response> {
+    me.chef()?;
+    let ids = db::recipes::draft_ids(&s.db, MAX_QUEUE as i64).await?;
+    let back = Some(safe_back(&q.back))
+        .filter(|b| !b.is_empty())
+        .unwrap_or_else(|| "/recipes".into());
+    Ok(match Queue::start(&ids, &back) {
+        Some((first, queue)) => Redirect::to(&queue.edit_url(first)).into_response(),
+        None => redirect_ok(&back, lang.tr().review_empty),
+    })
+}
+
+/// `POST /recipes/bulk`: the selected recipes (`ids`, repeated) are edited
+/// one after another (`action=edit`), published or deleted.
+pub async fn bulk(
+    State(s): State<AppState>,
+    lang: Lang,
+    me: Me,
+    body: axum::body::Bytes,
+) -> AppResult<Response> {
+    me.chef()?;
+    let t = lang.tr();
+    let mut ids = Vec::new();
+    let mut action = String::new();
+    let mut back = String::new();
+    for (k, v) in url::form_urlencoded::parse(&body) {
+        match k.as_ref() {
+            "ids" => {
+                if let Ok(id) = v.parse::<i64>()
+                    && !ids.contains(&id)
+                {
+                    ids.push(id);
+                }
+            }
+            "action" => action = v.into_owned(),
+            "back" => back = v.into_owned(),
+            _ => {}
+        }
+    }
+    let back = match safe_back(&back) {
+        b if b.is_empty() => "/recipes".to_string(),
+        b => b,
+    };
+    if ids.is_empty() {
+        let sep = if back.contains('?') { '&' } else { '?' };
+        return Ok(redirect_err(
+            &format!("{back}{sep}select=1"),
+            t.nothing_selected,
+        ));
+    }
+    Ok(match action.as_str() {
+        "edit" => match Queue::start(&ids, &back) {
+            Some((first, queue)) => Redirect::to(&queue.edit_url(first)).into_response(),
+            None => redirect_err(&back, t.nothing_selected),
+        },
+        "publish" => {
+            let mut n = 0;
+            for id in ids {
+                if db::recipes::get(&s.db, id).await?.is_some() {
+                    db::imports::approve(&s.db, id).await?;
+                    n += 1;
+                }
+            }
+            redirect_ok(&back, &(t.recipes_published)(n))
+        }
+        "delete" => {
+            let mut n = 0;
+            for id in ids {
+                if db::recipes::get(&s.db, id).await?.is_some() {
+                    let files = db::recipes::delete(&s.db, id).await?;
+                    s.images.remove(&files).await;
+                    n += 1;
+                }
+            }
+            redirect_ok(&back, &(t.recipes_deleted)(n))
+        }
+        _ => return Err(AppError::BadRequest("unknown action".into())),
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -599,6 +951,7 @@ pub async fn add_photos(
     lang: Lang,
     me: Me,
     Path(id): Path<i64>,
+    Query(q): Query<QueueQuery>,
     m: Multipart,
 ) -> AppResult<Response> {
     me.chef()?;
@@ -607,7 +960,7 @@ pub async fn add_photos(
         .ok_or(AppError::NotFound)?;
     let f = Fields::read(m).await?;
     let t = lang.tr();
-    let back = format!("/recipes/{id}/edit#photos");
+    let back = format!("{}#photos", Queue::from_query(&q).edit_url(id));
     let (saved, rejected) = store_photos(&s, id, f.photos).await?;
     Ok(if rejected {
         redirect_err(&back, t.photo_invalid)
@@ -621,13 +974,14 @@ pub async fn delete_photo(
     lang: Lang,
     me: Me,
     Path((id, image)): Path<(i64, i64)>,
+    Query(q): Query<QueueQuery>,
 ) -> AppResult<Response> {
     me.chef()?;
     if let Some(stored) = db::recipes::remove_image(&s.db, id, image).await? {
         s.images.remove(&[stored]).await;
     }
     Ok(redirect_ok(
-        &format!("/recipes/{id}/edit#photos"),
+        &format!("{}#photos", Queue::from_query(&q).edit_url(id)),
         lang.tr().photo_deleted,
     ))
 }
@@ -636,10 +990,14 @@ pub async fn cover_photo(
     State(s): State<AppState>,
     me: Me,
     Path((id, image)): Path<(i64, i64)>,
+    Query(q): Query<QueueQuery>,
 ) -> AppResult<Redirect> {
     me.chef()?;
     db::recipes::make_cover(&s.db, id, image).await?;
-    Ok(Redirect::to(&format!("/recipes/{id}/edit#photos")))
+    Ok(Redirect::to(&format!(
+        "{}#photos",
+        Queue::from_query(&q).edit_url(id)
+    )))
 }
 
 #[cfg(test)]

@@ -28,6 +28,8 @@ pub fn routes() -> Router<AppState> {
         .route("/", get(home))
         .route("/recipes", get(recipes::list).post(recipes::create))
         .route("/recipes/new", get(recipes::new_form))
+        .route("/recipes/queue", get(recipes::queue_drafts))
+        .route("/recipes/bulk", post(recipes::bulk))
         .route("/recipes/{id}", get(recipes::detail).post(recipes::update))
         .route("/recipes/{id}/edit", get(recipes::edit_form))
         .route(
