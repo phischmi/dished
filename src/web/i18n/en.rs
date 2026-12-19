@@ -126,9 +126,8 @@ pub static TR: Tr = Tr {
     photo_invalid: "Only JPEG, PNG and WebP photos are accepted.",
     no_photos: "No photos yet.",
     recipe_saved: "Recipe saved.",
-    recipe_deleted: "Recipe deleted.",
+    recipe_deleted: "Recipe moved to the trash.",
     recipe_delete: "Delete recipe",
-    recipe_delete_confirm: "Delete this recipe with all its photos?",
     recipe_title_required: "The recipe needs a title.",
     from_instagram: "From Instagram",
     on_instagram: "View on Instagram",
@@ -225,7 +224,15 @@ pub static TR: Tr = Tr {
     select_hint: "Tap the recipes you want to work on.",
     selected: "selected",
     bulk_edit: "Edit one by one",
-    bulk_delete_confirm: "Delete the selected recipes for good?",
+    trash_days: "Trash",
+    trash_days_hint: "Deleted recipes stay in the trash for this many days, then they are deleted for good with their photos (1–365).",
+    trash_title: "Trash",
+    trash_none: "The trash is empty.",
+    trash_empty: "Empty trash",
+    trash_empty_confirm: "Delete all recipes in the trash with their photos for good?",
+    restore: "Restore",
+    purge_confirm: "Delete this recipe with its photos for good?",
+    recipe_purged: "Recipe deleted for good.",
     nothing_selected: "Nothing selected.",
     queue_skip: "Skip",
     queue_stop: "Stop",
@@ -575,11 +582,24 @@ pub static TR: Tr = Tr {
             format!("{n} recipes published.")
         }
     },
-    recipes_deleted: |n| {
+    recipes_trashed: |n| {
         if n == 1 {
-            "1 recipe deleted.".into()
+            "1 recipe moved to the trash.".into()
         } else {
-            format!("{n} recipes deleted.")
+            format!("{n} recipes moved to the trash.")
+        }
+    },
+    trash_link: |n| format!("Trash ({n})"),
+    trash_intro: |days| {
+        format!("Deleted recipes stay here for {days} days, then they are deleted for good.")
+    },
+    trashed_on: |deleted, gone| format!("Deleted on {deleted} · gone for good from {gone}"),
+    recipe_restored: |title| format!("“{title}” restored."),
+    trash_emptied: |n| {
+        if n == 1 {
+            "1 recipe deleted for good.".into()
+        } else {
+            format!("{n} recipes deleted for good.")
         }
     },
 };

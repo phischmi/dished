@@ -35,7 +35,7 @@ pub async fn entries(db: &Db, from: NaiveDate, to: NaiveDate) -> Result<Vec<Entr
            (SELECT thumb FROM recipe_images i WHERE i.recipe_id = r.id ORDER BY position, id LIMIT 1) AS thumb, \
            e.note \
          FROM plan_entries e JOIN recipes r ON r.id = e.recipe_id \
-         WHERE e.day BETWEEN ? AND ? ORDER BY e.day, e.position, e.id",
+         WHERE r.deleted_at IS NULL AND e.day BETWEEN ? AND ? ORDER BY e.day, e.position, e.id",
     )
     .bind(ymd(from))
     .bind(ymd(to))
@@ -127,7 +127,7 @@ pub async fn candidates(db: &Db, today: NaiveDate) -> Result<Vec<Candidate>> {
         "SELECT r.id, r.title, \
            (SELECT group_concat(tag, ',') FROM recipe_tags t WHERE t.recipe_id = r.id), \
            (SELECT max(day) FROM plan_entries e WHERE e.recipe_id = r.id AND e.day <= ?) \
-         FROM recipes r WHERE r.status = 'published'",
+         FROM recipes r WHERE r.status = 'published' AND r.deleted_at IS NULL",
     )
     .bind(ymd(today))
     .fetch_all(db)
@@ -199,7 +199,7 @@ pub async fn open_wishes(db: &Db) -> Result<Vec<WishGroup>> {
            group_concat(u.display_name, ',') AS wished_by, \
            group_concat(u.id, ',') AS user_ids \
          FROM wishes w JOIN recipes r ON r.id = w.recipe_id JOIN users u ON u.id = w.user_id \
-         WHERE w.status = 'open' AND r.status = 'published' \
+         WHERE w.status = 'open' AND r.status = 'published' AND r.deleted_at IS NULL \
          GROUP BY w.recipe_id ORDER BY min(w.created_at)",
     )
     .fetch_all(db)

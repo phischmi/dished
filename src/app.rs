@@ -39,3 +39,18 @@ impl AppState {
         })
     }
 }
+
+impl AppState {
+    /// Delete the recipes whose time in the trash is over, with their photos;
+    /// returns how many.
+    pub async fn purge_trash(&self) -> anyhow::Result<i64> {
+        let days = crate::db::settings::household(&self.db).await?.trash_days;
+        let before = crate::db::now() - days * 86_400;
+        let (n, files) = crate::db::recipes::purge(&self.db, None, before).await?;
+        self.images.remove(&files).await;
+        if n > 0 {
+            tracing::info!(recipes = n, "trash: deleted for good");
+        }
+        Ok(n)
+    }
+}

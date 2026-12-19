@@ -269,7 +269,8 @@ pub async fn update(db: &Db, id: i64, input: &RecipeInput) -> Result<bool> {
     let mut tx = begin_write(db).await?;
     let n = sqlx::query(
         "UPDATE recipes SET title = ?, description = ?, servings = ?, \
-         status = coalesce(?, status), search = ?, updated_at = ? WHERE id = ?",
+         status = coalesce(?, status), search = ?, updated_at = ? \
+         WHERE id = ? AND deleted_at IS NULL",
     )
     .bind(&input.title)
     .bind(&input.description)
@@ -290,22 +291,24 @@ pub async fn update(db: &Db, id: i64, input: &RecipeInput) -> Result<bool> {
 }
 
 pub async fn set_status(db: &Db, id: i64, status: Status) -> Result<()> {
-    sqlx::query("UPDATE recipes SET status = ?, updated_at = ? WHERE id = ?")
-        .bind(status.code())
-        .bind(now())
-        .bind(id)
-        .execute(db)
-        .await?;
+    sqlx::query(
+        "UPDATE recipes SET status = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
+    )
+    .bind(status.code())
+    .bind(now())
+    .bind(id)
+    .execute(db)
+    .await?;
     Ok(())
 }
 
 pub async fn get(db: &Db, id: i64) -> Result<Option<Recipe>> {
-    Ok(
-        sqlx::query_as(sql!("SELECT {COLS} FROM recipes WHERE id = ?"))
-            .bind(id)
-            .fetch_optional(db)
-            .await?,
-    )
+    Ok(sqlx::query_as(sql!(
+        "SELECT {COLS} FROM recipes WHERE id = ? AND deleted_at IS NULL"
+    ))
+    .bind(id)
+    .fetch_optional(db)
+    .await?)
 }
 
 pub async fn full(db: &Db, id: i64) -> Result<Option<Full>> {
@@ -359,7 +362,7 @@ pub async fn list(db: &Db, f: &Filter) -> Result<Vec<Card>> {
         "SELECT r.id, r.title, r.status, r.servings, \
            (SELECT thumb FROM recipe_images i WHERE i.recipe_id = r.id ORDER BY position LIMIT 1) AS thumb, \
            (SELECT group_concat(tag, ',') FROM recipe_tags t WHERE t.recipe_id = r.id) AS tags \
-         FROM recipes r WHERE 1 = 1",
+         FROM recipes r WHERE r.deleted_at IS NULL",
     );
     if !f.drafts {
         sql.push_str(" AND r.status = 'published'");
@@ -389,7 +392,7 @@ pub async fn list(db: &Db, f: &Filter) -> Result<Vec<Card>> {
 pub async fn tag_counts(db: &Db) -> Result<Vec<(String, i64)>> {
     Ok(sqlx::query_as(
         "SELECT t.tag, count(*) AS n FROM recipe_tags t JOIN recipes r ON r.id = t.recipe_id \
-         WHERE r.status = 'published' GROUP BY t.tag ORDER BY n DESC, t.tag LIMIT 40",
+         WHERE r.status = 'published' AND r.deleted_at IS NULL GROUP BY t.tag ORDER BY n DESC, t.tag LIMIT 40",
     )
     .fetch_all(db)
     .await?)
@@ -397,9 +400,9 @@ pub async fn tag_counts(db: &Db) -> Result<Vec<(String, i64)>> {
 
 pub async fn count(db: &Db, drafts: bool) -> Result<i64> {
     Ok(sqlx::query_scalar(if drafts {
-        "SELECT count(*) FROM recipes"
+        "SELECT count(*) FROM recipes WHERE deleted_at IS NULL"
     } else {
-        "SELECT count(*) FROM recipes WHERE status = 'published'"
+        "SELECT count(*) FROM recipes WHERE status = 'published' AND deleted_at IS NULL"
     })
     .fetch_one(db)
     .await?)
@@ -408,7 +411,7 @@ pub async fn count(db: &Db, drafts: bool) -> Result<i64> {
 /// Drafts in the order of the recipe list, for working through them.
 pub async fn draft_ids(db: &Db, limit: i64) -> Result<Vec<i64>> {
     Ok(sqlx::query_scalar(
-        "SELECT id FROM recipes WHERE status = 'draft' ORDER BY title COLLATE NOCASE LIMIT ?",
+        "SELECT id FROM recipes WHERE status = 'draft' AND deleted_at IS NULL ORDER BY title COLLATE NOCASE LIMIT ?",
     )
     .bind(limit)
     .fetch_all(db)
@@ -416,11 +419,110 @@ pub async fn draft_ids(db: &Db, limit: i64) -> Result<Vec<i64>> {
 }
 
 pub async fn draft_count(db: &Db) -> Result<i64> {
+    Ok(sqlx::query_scalar(
+        "SELECT count(*) FROM recipes WHERE status = 'draft' AND deleted_at IS NULL",
+    )
+    .fetch_one(db)
+    .await?)
+}
+
+/// Move a recipe to the trash. Its Instagram posts are marked deleted
+/// with the same time, so restoring it can bring them back.
+pub async fn trash(db: &Db, id: i64) -> Result<bool> {
+    let mut tx = begin_write(db).await?;
+    let at = now();
+    let n = sqlx::query("UPDATE recipes SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL")
+        .bind(at)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+    if n == 0 {
+        return Ok(false);
+    }
+    sqlx::query(
+        "UPDATE import_posts SET deleted_at = ?, updated_at = ? \
+         WHERE recipe_id = ? AND deleted_at IS NULL",
+    )
+    .bind(at)
+    .bind(at)
+    .bind(id)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(true)
+}
+
+/// Take a recipe out of the trash; returns its title.
+pub async fn restore(db: &Db, id: i64) -> Result<Option<String>> {
+    let mut tx = begin_write(db).await?;
+    let row: Option<(i64, String)> = sqlx::query_as(
+        "SELECT deleted_at, title FROM recipes WHERE id = ? AND deleted_at IS NOT NULL",
+    )
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let Some((at, title)) = row else {
+        return Ok(None);
+    };
+    sqlx::query("UPDATE import_posts SET deleted_at = NULL WHERE recipe_id = ? AND deleted_at = ?")
+        .bind(id)
+        .bind(at)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE recipes SET deleted_at = NULL, updated_at = ? WHERE id = ?")
+        .bind(now())
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Some(title))
+}
+
+/// A recipe in the trash.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct Trashed {
+    pub id: i64,
+    pub title: String,
+    pub status: String,
+    pub thumb: Option<String>,
+    pub deleted_at: i64,
+}
+
+/// The trash, most recently deleted first.
+pub async fn trashed(db: &Db) -> Result<Vec<Trashed>> {
+    Ok(sqlx::query_as(
+        "SELECT r.id, r.title, r.status, r.deleted_at, \
+           (SELECT thumb FROM recipe_images i WHERE i.recipe_id = r.id ORDER BY position, id LIMIT 1) AS thumb \
+         FROM recipes r WHERE r.deleted_at IS NOT NULL ORDER BY r.deleted_at DESC, r.id DESC",
+    )
+    .fetch_all(db)
+    .await?)
+}
+
+pub async fn trash_count(db: &Db) -> Result<i64> {
     Ok(
-        sqlx::query_scalar("SELECT count(*) FROM recipes WHERE status = 'draft'")
+        sqlx::query_scalar("SELECT count(*) FROM recipes WHERE deleted_at IS NOT NULL")
             .fetch_one(db)
             .await?,
     )
+}
+
+/// Delete recipes from the trash for good: `id`, or all deleted before
+/// `before`. Returns how many, and the photos to remove.
+pub async fn purge(db: &Db, id: Option<i64>, before: i64) -> Result<(i64, Vec<Stored>)> {
+    let ids: Vec<i64> = sqlx::query_scalar(
+        "SELECT id FROM recipes WHERE deleted_at IS NOT NULL AND (id = ? OR deleted_at < ?)",
+    )
+    .bind(id.unwrap_or(0))
+    .bind(if id.is_some() { i64::MIN } else { before })
+    .fetch_all(db)
+    .await?;
+    let mut files = Vec::new();
+    for id in &ids {
+        files.extend(delete(db, *id).await?);
+    }
+    Ok((ids.len() as i64, files))
 }
 
 /// Delete a recipe; returns its photos so the caller can remove the files.

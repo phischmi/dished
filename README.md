@@ -45,6 +45,10 @@ one after another: saving, publishing or deleting one jumps to the next form,
 turns the cards into checkboxes: the selected recipes can be edited one by
 one, published or deleted together.
 
+Deleted recipes go to the *Trash* (linked below the recipe list): there they
+can be restored or deleted for good. After the trash period (30 days by
+default, *Settings → Trash*) they are deleted for good with their photos.
+
 ## Week plan and wishes
 
 The start page is the week plan, Monday to Sunday, one dinner per day (more

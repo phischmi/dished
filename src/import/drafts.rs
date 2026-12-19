@@ -293,6 +293,7 @@ mod tests {
         Household {
             default_servings: 2,
             staples: vec!["salz".into(), "olivenöl".into()],
+            ..Default::default()
         }
     }
 

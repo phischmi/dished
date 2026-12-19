@@ -336,7 +336,7 @@ pub async fn review_list(db: &Db, limit: i64) -> Result<Vec<ReviewItem>> {
            (SELECT count(*) FROM steps s WHERE s.recipe_id = r.id) AS steps, \
            coalesce(p.caption, '') AS caption, r.posted_at \
          FROM recipes r LEFT JOIN import_posts p ON p.recipe_id = r.id \
-         WHERE r.status = 'draft' AND r.source = 'instagram' \
+         WHERE r.status = 'draft' AND r.source = 'instagram' AND r.deleted_at IS NULL \
          ORDER BY r.posted_at, r.id LIMIT ?",
     )
     .bind(limit)
@@ -346,7 +346,8 @@ pub async fn review_list(db: &Db, limit: i64) -> Result<Vec<ReviewItem>> {
 
 pub async fn review_count(db: &Db) -> Result<i64> {
     Ok(sqlx::query_scalar(
-        "SELECT count(*) FROM recipes WHERE status = 'draft' AND source = 'instagram'",
+        "SELECT count(*) FROM recipes \
+         WHERE status = 'draft' AND source = 'instagram' AND deleted_at IS NULL",
     )
     .fetch_one(db)
     .await?)
@@ -354,11 +355,12 @@ pub async fn review_count(db: &Db) -> Result<i64> {
 
 /// Titles of all other recipes, for duplicate suggestions.
 pub async fn titles(db: &Db) -> Result<Vec<(i64, String, String)>> {
-    Ok(
-        sqlx::query_as("SELECT id, title, status FROM recipes ORDER BY title COLLATE NOCASE")
-            .fetch_all(db)
-            .await?,
+    Ok(sqlx::query_as(
+        "SELECT id, title, status FROM recipes WHERE deleted_at IS NULL \
+             ORDER BY title COLLATE NOCASE",
     )
+    .fetch_all(db)
+    .await?)
 }
 
 async fn set_post_status(db: &Db, recipe_id: i64, status: &str, target: i64) -> Result<()> {

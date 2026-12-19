@@ -41,7 +41,12 @@ pub struct Household {
     pub default_servings: i64,
     /// Ingredients everybody has at home; left out of the shopping list.
     pub staples: Vec<String>,
+    /// Days deleted recipes stay in the trash.
+    pub trash_days: i64,
 }
+
+/// Limits of the trash period, in days.
+pub const TRASH_DAYS: std::ops::RangeInclusive<i64> = 1..=365;
 
 /// German defaults, since the recipes are German; the list is editable.
 pub const DEFAULT_STAPLES: &[&str] = &[
@@ -61,6 +66,7 @@ impl Default for Household {
         Household {
             default_servings: 2,
             staples: DEFAULT_STAPLES.iter().map(|s| s.to_string()).collect(),
+            trash_days: 30,
         }
     }
 }
@@ -89,11 +95,17 @@ pub async fn household(db: &Db) -> Result<Household> {
             Some(v) => parse_staples(&v),
             None => d.staples,
         },
+        trash_days: get(db, "trash_days")
+            .await?
+            .and_then(|v| v.parse().ok())
+            .filter(|v| TRASH_DAYS.contains(v))
+            .unwrap_or(d.trash_days),
     })
 }
 
 pub async fn save_household(db: &Db, h: &Household) -> Result<()> {
     set(db, "default_servings", &h.default_servings.to_string()).await?;
+    set(db, "trash_days", &h.trash_days.to_string()).await?;
     set(db, "staples", &h.staples.join(", ")).await
 }
 

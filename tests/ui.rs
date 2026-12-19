@@ -82,6 +82,7 @@ async fn all_pages_render_and_escape() {
         "/import/status",
         "/import/review",
         "/import/skipped",
+        "/recipes/trash",
         "/account",
         "/plan",
         "/plan?week=2026-01-05",
@@ -236,10 +237,12 @@ async fn recipe_roundtrip_with_scaling_and_photos() {
     assert_eq!(r.ingredients.len(), 1);
     assert_eq!(r.images.len(), 1);
 
-    // Delete removes the files too.
+    // Delete goes to the trash; deleting it there removes the files too.
     let file = r.images[0].file.clone();
     post_form(&app, &chef, &format!("/recipes/{id}/delete"), &[]).await;
     assert!(db::recipes::get(&t.db, id).await.unwrap().is_none());
+    assert!(t.dir.path().join("images").join(&file).exists());
+    post_form(&app, &chef, &format!("/recipes/{id}/purge"), &[]).await;
     assert!(!t.dir.path().join("images").join(file).exists());
 }
 
@@ -305,6 +308,7 @@ async fn guests_browse_but_do_not_edit() {
         "/import/status",
         "/import/skipped",
         "/recipes/queue",
+        "/recipes/trash",
     ] {
         assert_eq!(
             get(&app, &guest, path).await.status(),
@@ -325,6 +329,9 @@ async fn guests_browse_but_do_not_edit() {
         "/import/skipped/1/delete",
         "/settings/clients/revoke",
         "/recipes/bulk",
+        "/recipes/trash/empty",
+        &format!("/recipes/{published}/restore"),
+        &format!("/recipes/{published}/purge"),
     ] {
         let resp = post_form(
             &app,
@@ -590,12 +597,17 @@ async fn household_settings() {
         &[
             ("default_servings", "4"),
             ("staples", "Salz, Pfeffer,  Brühe"),
+            ("trash_days", "7"),
         ],
     )
     .await;
     let h = db::settings::household(&t.db).await.unwrap();
     assert_eq!(h.default_servings, 4);
     assert_eq!(h.staples, vec!["Salz", "Pfeffer", "Brühe"]);
+    assert_eq!(h.trash_days, 7);
+    // Out of range: the old value stays.
+    post_form(&app, &chef, "/settings", &[("trash_days", "0")]).await;
+    assert_eq!(db::settings::household(&t.db).await.unwrap().trash_days, 7);
 }
 
 #[tokio::test]
@@ -903,7 +915,7 @@ async fn selected_recipes_are_edited_published_or_deleted() {
             .is_draft()
     );
 
-    // Delete, photos included.
+    // Delete: into the trash.
     let photos = db::recipes::images(&t.db, d).await.unwrap();
     assert_eq!(photos.len(), 1);
     let resp = post_form(
@@ -920,8 +932,7 @@ async fn selected_recipes_are_edited_published_or_deleted() {
     .await;
     assert!(location(&resp).starts_with("/recipes?drafts=1&ok="));
     assert_eq!(db::recipes::count(&t.db, true).await.unwrap(), 1);
-    let resp = get(&app, &chef, &format!("/images/{}", photos[0].file)).await;
-    assert_eq!(resp.status(), StatusCode::NOT_FOUND, "photo file removed");
+    assert_eq!(db::recipes::trash_count(&t.db).await.unwrap(), 2);
 
     // Nothing selected, or a made-up action.
     let resp = post_form(
@@ -941,4 +952,83 @@ async fn selected_recipes_are_edited_published_or_deleted() {
     .await;
     assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
     assert_eq!(db::recipes::count(&t.db, true).await.unwrap(), 1);
+}
+
+#[tokio::test]
+async fn deleted_recipes_wait_in_the_trash() {
+    let t = common::setup().await;
+    let app = t.app();
+    let chef = t.chef().await;
+    let keep = add_recipe(&app, &chef, "Bleibt", "published").await;
+    let gone = add_recipe(&app, &chef, "Weg damit", "published").await;
+    let other = add_recipe(&app, &chef, "Auch weg", "draft").await;
+    let photo = db::recipes::images(&t.db, gone).await.unwrap()[0]
+        .file
+        .clone();
+    let photo_status = |name: String| {
+        let app = app.clone();
+        let chef = &chef;
+        async move { get(&app, chef, &format!("/images/{name}")).await.status() }
+    };
+
+    // Deleting hides the recipe everywhere, but keeps it with its photos.
+    let resp = post_form(&app, &chef, &format!("/recipes/{gone}/delete"), &[]).await;
+    assert!(location(&resp).starts_with("/recipes?ok="));
+    assert_eq!(
+        get(&app, &chef, &format!("/recipes/{gone}")).await.status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        get(&app, &chef, &format!("/recipes/{gone}/edit"))
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    let html = body(get(&app, &chef, "/recipes?drafts=1").await).await;
+    assert!(!html.contains("Weg damit") && html.contains("Bleibt"));
+    assert!(html.contains(r#"href="/recipes/trash""#));
+    assert_eq!(photo_status(photo.clone()).await, StatusCode::OK);
+    let html = body(get(&app, &chef, "/recipes/trash").await).await;
+    assert!(
+        html.contains("Weg damit") && !html.contains("Bleibt"),
+        "{html}"
+    );
+    assert!(html.contains(&format!(r#"action="/recipes/{gone}/restore""#)));
+
+    // Restore brings it back.
+    let resp = post_form(&app, &chef, &format!("/recipes/{gone}/restore"), &[]).await;
+    assert!(location(&resp).starts_with("/recipes/trash?ok="));
+    assert!(db::recipes::get(&t.db, gone).await.unwrap().is_some());
+    assert_eq!(db::recipes::trash_count(&t.db).await.unwrap(), 0);
+    let resp = post_form(&app, &chef, &format!("/recipes/{gone}/restore"), &[]).await;
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+
+    // Delete for good: only from the trash.
+    let resp = post_form(&app, &chef, &format!("/recipes/{keep}/purge"), &[]).await;
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+    post_form(&app, &chef, &format!("/recipes/{other}/delete"), &[]).await;
+    let resp = post_form(&app, &chef, &format!("/recipes/{other}/purge"), &[]).await;
+    assert!(location(&resp).starts_with("/recipes/trash?ok="));
+    assert_eq!(db::recipes::count(&t.db, true).await.unwrap(), 2);
+    assert_eq!(db::recipes::trash_count(&t.db).await.unwrap(), 0);
+
+    // After the trash period it goes for good, with its photos.
+    post_form(&app, &chef, &format!("/recipes/{gone}/delete"), &[]).await;
+    assert_eq!(t.state().purge_trash().await.unwrap(), 0, "not yet");
+    sqlx::query("UPDATE recipes SET deleted_at = deleted_at - 31 * 86400 WHERE id = ?")
+        .bind(gone)
+        .execute(&t.db)
+        .await
+        .unwrap();
+    assert_eq!(t.state().purge_trash().await.unwrap(), 1);
+    assert_eq!(photo_status(photo).await, StatusCode::NOT_FOUND);
+
+    // Empty the trash.
+    post_form(&app, &chef, &format!("/recipes/{keep}/delete"), &[]).await;
+    let resp = post_form(&app, &chef, "/recipes/trash/empty", &[]).await;
+    assert!(location(&resp).starts_with("/recipes/trash?ok="));
+    assert_eq!(db::recipes::count(&t.db, true).await.unwrap(), 0);
+    assert_eq!(db::recipes::trash_count(&t.db).await.unwrap(), 0);
+    let html = body(get(&app, &chef, "/recipes").await).await;
+    assert!(!html.contains(r#"href="/recipes/trash""#));
 }

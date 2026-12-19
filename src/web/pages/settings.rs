@@ -15,7 +15,7 @@ use crate::{
     db::{
         self,
         oauth::ClientUsage,
-        settings::{Household, parse_staples},
+        settings::{Household, TRASH_DAYS, parse_staples},
         users::User,
     },
     error::AppResult,
@@ -66,6 +66,8 @@ pub struct SettingsForm {
     default_servings: String,
     #[serde(default)]
     staples: String,
+    #[serde(default)]
+    trash_days: String,
 }
 
 pub async fn save(
@@ -82,6 +84,10 @@ pub async fn save(
             .filter(|v| (1..=50).contains(v))
             .unwrap_or(old.default_servings),
         staples: parse_staples(&f.staples),
+        trash_days: parse_num(&f.trash_days)
+            .map(|v| v.round() as i64)
+            .filter(|v| TRASH_DAYS.contains(v))
+            .unwrap_or(old.trash_days),
     };
     db::settings::save_household(&s.db, &h).await?;
     Ok(redirect_ok("/settings", lang.tr().settings_saved))
