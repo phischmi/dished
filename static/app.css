@@ -472,7 +472,7 @@ summary { cursor: pointer; font-weight: 600; }
   display: flex; flex-direction: column; overflow: hidden; color: inherit; text-decoration: none;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
 }
-a.recipe-card:hover, .recipe-card.selectable:hover { border-color: var(--accent); }
+a.recipe-card:hover, .recipe-card.selectable:hover { border-color: var(--accent); text-decoration: none; }
 .recipe-card.selectable { position: relative; cursor: pointer; }
 .recipe-card .pick {
   position: absolute; top: .55rem; left: .55rem; z-index: 1; width: 1.5rem; height: 1.5rem; margin: 0;
@@ -507,6 +507,13 @@ a.recipe-card:hover, .recipe-card.selectable:hover { border-color: var(--accent)
 a.recipe-card:hover .recipe-title { color: var(--accent); }
 .recipe-photo { display: block; aspect-ratio: 4 / 3; background: var(--surface-2); overflow: hidden; }
 .recipe-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* A little life under the mouse: photos grow slightly inside their frame. */
+.recipe-photo img, .recipe-photo.placeholder svg, .gallery img { transition: transform .35s ease; }
+.gallery-item { display: block; overflow: hidden; border-radius: var(--radius); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .recipe-card:hover .recipe-photo img, .gallery-item:hover img { transform: scale(1.04); }
+  .recipe-card:hover .recipe-photo.placeholder svg { transform: scale(1.08); }
+}
 .recipe-photo.placeholder { display: flex; align-items: center; justify-content: center; }
 .recipe-photo.placeholder svg { width: 30%; height: auto; opacity: .45; }
 .recipe-body { display: grid; gap: .2rem; padding: .7rem .85rem .85rem; }
