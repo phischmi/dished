@@ -46,15 +46,6 @@ pub async fn list(db: &Db) -> Result<Vec<ItemRow>> {
     .await?)
 }
 
-pub async fn get(db: &Db, id: i64) -> Result<Option<ItemRow>> {
-    Ok(
-        sqlx::query_as(sql!("SELECT {COLS} FROM shopping_items WHERE id = ?"))
-            .bind(id)
-            .fetch_optional(db)
-            .await?,
-    )
-}
-
 /// Replace the generated lines. A line that was there before (same key)
 /// keeps its checked state; generated lines no longer needed go; manual
 /// lines stay as they are.
@@ -171,12 +162,4 @@ pub async fn clear_checked(db: &Db) -> Result<u64> {
             .await?
             .rows_affected(),
     )
-}
-
-/// Remove everything (a fresh list).
-pub async fn clear_all(db: &Db) -> Result<()> {
-    sqlx::query("DELETE FROM shopping_items")
-        .execute(db)
-        .await?;
-    Ok(())
 }

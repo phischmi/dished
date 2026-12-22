@@ -29,7 +29,6 @@ pub static TR: Tr = Tr {
     back: "Back",
     search: "Search",
     appearance: "Appearance",
-    language: "Language",
 
     login_title: "Sign in",
     login_button: "Sign in",
@@ -94,8 +93,6 @@ pub static TR: Tr = Tr {
     all_tags: "All",
     show_drafts: "Show drafts",
     draft: "Draft",
-    published: "Published",
-    status: "Status",
     title_label: "Title",
     description: "Description",
     servings: "Servings",
@@ -121,7 +118,6 @@ pub static TR: Tr = Tr {
     photo_cover: "Cover",
     make_cover: "Make cover",
     photo_delete_confirm: "Delete this photo?",
-    photo_saved: "Photo saved.",
     photo_deleted: "Photo deleted.",
     photo_invalid: "Only JPEG, PNG and WebP photos are accepted.",
     no_photos: "No photos yet.",
@@ -137,9 +133,6 @@ pub static TR: Tr = Tr {
     more: "More",
     format_date: "%Y-%m-%d",
     format_datetime: "%Y-%m-%d %H:%M",
-    ago_future: "in the future",
-    ago_now: "just now",
-    ago_never: "never",
 
     nav_import: "Import",
     consent_failed: "Cannot connect",
@@ -247,7 +240,6 @@ pub static TR: Tr = Tr {
     plan_prev_week: "Previous week",
     plan_next_week: "Next week",
     plan_remove_confirm: "Remove this meal from the plan?",
-    plan_box: "Plan",
     plan_on_day: "Day",
     never_cooked: "Never cooked yet",
     add_to_plan: "Add to plan",
@@ -286,7 +278,6 @@ pub static TR: Tr = Tr {
     shopping_cleared: "Ticked items removed.",
     shopping_nothing_planned: "Nothing is planned for these days.",
     shopping_manual: "added by hand",
-    shopping_live: "Updates live",
 
     role_name: |r| match r {
         Role::Chef => "Head chef",
@@ -391,27 +382,6 @@ pub static TR: Tr = Tr {
         }
     },
     posted_on: |date| format!("Posted on {date}"),
-    ago_minutes: |count| {
-        if count == 1 {
-            "1 min ago".into()
-        } else {
-            format!("{count} min ago")
-        }
-    },
-    ago_hours: |count| {
-        if count == 1 {
-            "1 h ago".into()
-        } else {
-            format!("{count} h ago")
-        }
-    },
-    ago_days: |count| {
-        if count == 1 {
-            "1 day ago".into()
-        } else {
-            format!("{count} days ago")
-        }
-    },
     oauth_redirect_not_allowed: |uri| {
         format!("The redirect address {uri} is not allowed (DISHED_OAUTH_REDIRECT_URIS).")
     },

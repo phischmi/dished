@@ -122,39 +122,8 @@ impl Lang {
         d.format(self.tr().format_date).to_string()
     }
 
-    /// "03.12.2026" / "2026-12-03" for a stored YYYY-MM-DD date.
-    pub fn date(self, ymd: &str) -> String {
-        match chrono::NaiveDate::parse_from_str(ymd, "%Y-%m-%d") {
-            Ok(d) => d.format(self.tr().format_date).to_string(),
-            Err(_) => ymd.to_string(),
-        }
-    }
-
-    pub fn opt_date(self, ymd: &Option<String>) -> String {
-        ymd.as_deref()
-            .map(|d| self.date(d))
-            .unwrap_or_else(|| "–".into())
-    }
-
     pub fn opt_datetime(self, ts: Option<i64>) -> String {
         ts.map(|t| self.datetime(t)).unwrap_or_else(|| "–".into())
-    }
-
-    /// "vor 5 Min." / "5 min ago"
-    pub fn ago(self, ts: i64, now: i64) -> String {
-        let d = now - ts;
-        match d {
-            ..0 => self.tr().ago_future.into(),
-            0..60 => self.tr().ago_now.into(),
-            60..3600 => (self.tr().ago_minutes)(d / 60),
-            3600..86_400 => (self.tr().ago_hours)(d / 3600),
-            _ => (self.tr().ago_days)(d / 86_400),
-        }
-    }
-
-    pub fn opt_ago(self, ts: Option<i64>, now: i64) -> String {
-        ts.map(|t| self.ago(t, now))
-            .unwrap_or_else(|| self.tr().ago_never.into())
     }
 }
 
@@ -249,12 +218,5 @@ mod tests {
         h.insert(header::ACCEPT_LANGUAGE, "de-DE".parse().unwrap());
         h.insert(header::COOKIE, "x=1; dished_lang=en".parse().unwrap());
         assert_eq!(Lang::from_headers(&h), Lang::En);
-    }
-
-    #[test]
-    fn ago_formats() {
-        assert_eq!(Lang::De.ago(100, 110), "gerade eben");
-        assert_eq!(Lang::De.ago(0, 7200), "vor 2 Std.");
-        assert_eq!(Lang::En.ago(0, 3 * 86_400), "3 days ago");
     }
 }

@@ -29,7 +29,6 @@ pub static TR: Tr = Tr {
     back: "Zurück",
     search: "Suchen",
     appearance: "Darstellung",
-    language: "Sprache",
 
     login_title: "Anmelden",
     login_button: "Anmelden",
@@ -94,8 +93,6 @@ pub static TR: Tr = Tr {
     all_tags: "Alle",
     show_drafts: "Entwürfe zeigen",
     draft: "Entwurf",
-    published: "Veröffentlicht",
-    status: "Status",
     title_label: "Titel",
     description: "Beschreibung",
     servings: "Portionen",
@@ -121,7 +118,6 @@ pub static TR: Tr = Tr {
     photo_cover: "Titelbild",
     make_cover: "Als Titelbild",
     photo_delete_confirm: "Dieses Foto löschen?",
-    photo_saved: "Foto gespeichert.",
     photo_deleted: "Foto gelöscht.",
     photo_invalid: "Nur Fotos im Format JPEG, PNG oder WebP.",
     no_photos: "Noch keine Fotos.",
@@ -137,9 +133,6 @@ pub static TR: Tr = Tr {
     more: "Mehr",
     format_date: "%d.%m.%Y",
     format_datetime: "%d.%m.%Y, %H:%M",
-    ago_future: "in der Zukunft",
-    ago_now: "gerade eben",
-    ago_never: "nie",
 
     nav_import: "Import",
     consent_failed: "Verbindung nicht möglich",
@@ -247,7 +240,6 @@ pub static TR: Tr = Tr {
     plan_prev_week: "Vorige Woche",
     plan_next_week: "Nächste Woche",
     plan_remove_confirm: "Dieses Gericht aus dem Plan entfernen?",
-    plan_box: "Plan",
     plan_on_day: "Tag",
     never_cooked: "Noch nie gekocht",
     add_to_plan: "In den Plan",
@@ -286,7 +278,6 @@ pub static TR: Tr = Tr {
     shopping_cleared: "Abgehakte Sachen entfernt.",
     shopping_nothing_planned: "Für diese Tage ist nichts geplant.",
     shopping_manual: "von Hand",
-    shopping_live: "Aktualisiert sich live",
 
     role_name: |r| match r {
         Role::Chef => "Küchenchef",
@@ -388,27 +379,6 @@ pub static TR: Tr = Tr {
         }
     },
     posted_on: |date| format!("Gepostet am {date}"),
-    ago_minutes: |count| {
-        if count == 1 {
-            "vor 1 Min.".into()
-        } else {
-            format!("vor {count} Min.")
-        }
-    },
-    ago_hours: |count| {
-        if count == 1 {
-            "vor 1 Std.".into()
-        } else {
-            format!("vor {count} Std.")
-        }
-    },
-    ago_days: |count| {
-        if count == 1 {
-            "vor 1 Tag".into()
-        } else {
-            format!("vor {count} Tagen")
-        }
-    },
     oauth_redirect_not_allowed: |uri| {
         format!("Die Weiterleitungsadresse {uri} ist nicht erlaubt (DISHED_OAUTH_REDIRECT_URIS).")
     },

@@ -23,14 +23,6 @@ impl Status {
             Status::Published => "published",
         }
     }
-
-    pub fn from_code(s: &str) -> Option<Status> {
-        match s {
-            "draft" => Some(Status::Draft),
-            "published" => Some(Status::Published),
-            _ => None,
-        }
-    }
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -41,11 +33,8 @@ pub struct Recipe {
     pub servings: i64,
     pub status: String,
     pub source: String,
-    pub source_post_id: Option<String>,
     pub source_url: Option<String>,
     pub posted_at: Option<i64>,
-    pub created_at: i64,
-    pub updated_at: i64,
 }
 
 impl Recipe {
@@ -54,8 +43,7 @@ impl Recipe {
     }
 }
 
-const COLS: &str = "id, title, description, servings, status, source, source_post_id, \
-                    source_url, posted_at, created_at, updated_at";
+const COLS: &str = "id, title, description, servings, status, source, source_url, posted_at";
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Ingredient {
@@ -93,7 +81,6 @@ impl From<IngredientRow> for Ingredient {
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct Image {
     pub id: i64,
-    pub position: i64,
     pub file: String,
     pub thumb: String,
 }
@@ -135,7 +122,6 @@ pub struct Card {
     pub id: i64,
     pub title: String,
     pub status: String,
-    pub servings: i64,
     pub thumb: Option<String>,
     /// Comma-separated.
     pub tags: Option<String>,

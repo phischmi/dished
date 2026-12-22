@@ -23,17 +23,14 @@ pub struct Entry {
     pub recipe_id: i64,
     pub title: String,
     pub servings: Option<i64>,
-    pub recipe_servings: i64,
     pub thumb: Option<String>,
-    pub note: String,
 }
 
 /// Entries from `from` to `to` (inclusive), by day.
 pub async fn entries(db: &Db, from: NaiveDate, to: NaiveDate) -> Result<Vec<Entry>> {
     Ok(sqlx::query_as(
-        "SELECT e.id, e.day, e.recipe_id, r.title, e.servings, r.servings AS recipe_servings, \
-           (SELECT thumb FROM recipe_images i WHERE i.recipe_id = r.id ORDER BY position, id LIMIT 1) AS thumb, \
-           e.note \
+        "SELECT e.id, e.day, e.recipe_id, r.title, e.servings, \
+           (SELECT thumb FROM recipe_images i WHERE i.recipe_id = r.id ORDER BY position, id LIMIT 1) AS thumb \
          FROM plan_entries e JOIN recipes r ON r.id = e.recipe_id \
          WHERE r.deleted_at IS NULL AND e.day BETWEEN ? AND ? ORDER BY e.day, e.position, e.id",
     )
@@ -173,7 +170,6 @@ pub async fn tags_between(db: &Db, from: NaiveDate, to: NaiveDate) -> Result<Vec
 pub struct WishGroup {
     pub recipe_id: i64,
     pub title: String,
-    pub thumb: Option<String>,
     /// Display names, comma-separated.
     pub wished_by: String,
     /// User ids, comma-separated.
@@ -195,7 +191,6 @@ impl WishGroup {
 pub async fn open_wishes(db: &Db) -> Result<Vec<WishGroup>> {
     Ok(sqlx::query_as(
         "SELECT w.recipe_id, r.title, \
-           (SELECT thumb FROM recipe_images i WHERE i.recipe_id = r.id ORDER BY position, id LIMIT 1) AS thumb, \
            group_concat(u.display_name, ',') AS wished_by, \
            group_concat(u.id, ',') AS user_ids \
          FROM wishes w JOIN recipes r ON r.id = w.recipe_id JOIN users u ON u.id = w.user_id \
@@ -261,7 +256,6 @@ pub struct Proposal {
     pub status: String,
     pub note: String,
     pub entries: Vec<ProposedEntry>,
-    pub created_at: i64,
 }
 
 #[derive(sqlx::FromRow)]
@@ -271,7 +265,6 @@ struct ProposalRow {
     status: String,
     note: String,
     entries: String,
-    created_at: i64,
 }
 
 impl From<ProposalRow> for Proposal {
@@ -282,7 +275,6 @@ impl From<ProposalRow> for Proposal {
             status: r.status,
             note: r.note,
             entries: serde_json::from_str(&r.entries).unwrap_or_default(),
-            created_at: r.created_at,
         }
     }
 }
@@ -314,18 +306,17 @@ pub async fn propose(
 }
 
 pub async fn proposal(db: &Db, id: i64) -> Result<Option<Proposal>> {
-    let row: Option<ProposalRow> = sqlx::query_as(
-        "SELECT id, week, status, note, entries, created_at FROM plan_proposals WHERE id = ?",
-    )
-    .bind(id)
-    .fetch_optional(db)
-    .await?;
+    let row: Option<ProposalRow> =
+        sqlx::query_as("SELECT id, week, status, note, entries FROM plan_proposals WHERE id = ?")
+            .bind(id)
+            .fetch_optional(db)
+            .await?;
     Ok(row.map(Proposal::from))
 }
 
 pub async fn open_proposal(db: &Db, week: NaiveDate) -> Result<Option<Proposal>> {
     let row: Option<ProposalRow> = sqlx::query_as(
-        "SELECT id, week, status, note, entries, created_at FROM plan_proposals \
+        "SELECT id, week, status, note, entries FROM plan_proposals \
          WHERE week = ? AND status = 'open' ORDER BY id DESC LIMIT 1",
     )
     .bind(ymd(week))
