@@ -9,16 +9,16 @@
   <title>{{ title }} · dished</title>
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbfaf6">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171a16">
-  <link rel="icon" href="/static/favicon.svg?v={{ crate::web::ASSET_VERSION }}" type="image/svg+xml">
-  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v={{ crate::web::ASSET_VERSION }}">
+  <link rel="icon" href="/static/favicon.svg?v={{ crate::web::ASSET_VERSION.as_str() }}" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v={{ crate::web::ASSET_VERSION.as_str() }}">
   <meta name="apple-mobile-web-app-title" content="dished">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="manifest" href="/static/manifest.webmanifest">
-  <link rel="stylesheet" href="/static/app.css?v={{ crate::web::ASSET_VERSION }}">
-  <script src="/static/app.js?v={{ crate::web::ASSET_VERSION }}"></script>
-  <script src="/static/htmx.min.js?v={{ crate::web::ASSET_VERSION }}" defer></script>
-  <script src="/static/sse.min.js?v={{ crate::web::ASSET_VERSION }}" defer></script>
+  <link rel="stylesheet" href="/static/app.css?v={{ crate::web::ASSET_VERSION.as_str() }}">
+  <script src="/static/app.js?v={{ crate::web::ASSET_VERSION.as_str() }}"></script>
+  <script src="/static/htmx.min.js?v={{ crate::web::ASSET_VERSION.as_str() }}" defer></script>
+  <script src="/static/sse.min.js?v={{ crate::web::ASSET_VERSION.as_str() }}" defer></script>
 </head>
 <body>
   {% block topbar %}
@@ -58,7 +58,7 @@
     {% block content %}{% endblock %}
   </main>
   <footer class="site-footer">
-    dished {{ crate::web::ASSET_VERSION }} · <a href="{{ crate::web::SOURCE_URL }}" rel="noopener">{{ t.source_code }}</a> · AGPL-3.0 · {{ t.footer_credit }}
+    dished {{ crate::web::VERSION }} · <a href="{{ crate::web::SOURCE_URL }}" rel="noopener">{{ t.source_code }}</a> · AGPL-3.0 · {{ t.footer_credit }}
   </footer>
 </body>
 </html>

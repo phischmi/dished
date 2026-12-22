@@ -35,7 +35,6 @@ pub struct Tr {
     pub back: &'static str,
     pub search: &'static str,
     pub appearance: &'static str,
-    pub language: &'static str,
 
     // Sign-in
     pub login_title: &'static str,
@@ -104,8 +103,6 @@ pub struct Tr {
     pub all_tags: &'static str,
     pub show_drafts: &'static str,
     pub draft: &'static str,
-    pub published: &'static str,
-    pub status: &'static str,
     pub title_label: &'static str,
     pub description: &'static str,
     pub servings: &'static str,
@@ -131,7 +128,6 @@ pub struct Tr {
     pub photo_cover: &'static str,
     pub make_cover: &'static str,
     pub photo_delete_confirm: &'static str,
-    pub photo_saved: &'static str,
     pub photo_deleted: &'static str,
     pub photo_invalid: &'static str,
     pub no_photos: &'static str,
@@ -147,9 +143,6 @@ pub struct Tr {
     pub more: &'static str,
     pub format_date: &'static str,
     pub format_datetime: &'static str,
-    pub ago_future: &'static str,
-    pub ago_now: &'static str,
-    pub ago_never: &'static str,
 
     // Import, review and the Claude connection
     pub nav_import: &'static str,
@@ -259,7 +252,6 @@ pub struct Tr {
     pub plan_prev_week: &'static str,
     pub plan_next_week: &'static str,
     pub plan_remove_confirm: &'static str,
-    pub plan_box: &'static str,
     pub plan_on_day: &'static str,
     pub never_cooked: &'static str,
     pub add_to_plan: &'static str,
@@ -299,7 +291,6 @@ pub struct Tr {
     pub shopping_cleared: &'static str,
     pub shopping_nothing_planned: &'static str,
     pub shopping_manual: &'static str,
-    pub shopping_live: &'static str,
 
     // Names of closed lists
     pub role_name: fn(Role) -> &'static str,
@@ -320,9 +311,6 @@ pub struct Tr {
     pub recipe_count: fn(i64) -> String,
     pub photos_saved: fn(i64) -> String,
     pub posted_on: fn(&str) -> String,
-    pub ago_minutes: fn(i64) -> String,
-    pub ago_hours: fn(i64) -> String,
-    pub ago_days: fn(i64) -> String,
     pub oauth_redirect_not_allowed: fn(&str) -> String,
     pub granted_by: fn(&str) -> String,
     pub import_upload_hint: fn(u64) -> String,

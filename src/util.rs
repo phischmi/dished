@@ -63,14 +63,9 @@ pub fn num(v: impl std::borrow::Borrow<f64>) -> String {
     if s == "-0" { "0".into() } else { s.to_string() }
 }
 
-/// Like [`num`] for optional values; empty when missing (for form fields).
-pub fn opt_num(v: impl std::borrow::Borrow<Option<f64>>) -> String {
-    v.borrow().map(num).unwrap_or_default()
-}
-
 // ---------------------------------------------------------------------------
 // Form fields: browsers send "" for empty number inputs, and people type a
-// decimal comma. These deserializers accept both.
+// decimal comma.
 
 /// Parse "18", "18.5", "18,5" or " 18 g" into a number; empty → `None`.
 pub fn parse_num(s: &str) -> Option<f64> {
@@ -79,23 +74,6 @@ pub fn parse_num(s: &str) -> Option<f64> {
         .trim_end_matches(|c: char| c.is_alphabetic() || c.is_whitespace())
         .replace(',', ".");
     t.parse::<f64>().ok().filter(|v| v.is_finite())
-}
-
-pub fn de_opt_f64<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<f64>, D::Error> {
-    let s: Option<String> = serde::Deserialize::deserialize(d)?;
-    Ok(s.as_deref().and_then(parse_num))
-}
-
-pub fn de_opt_i64<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<i64>, D::Error> {
-    Ok(de_opt_f64(d)?.map(|v| v.round() as i64))
-}
-
-pub fn de_f64<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
-    de_opt_f64(d)?.ok_or_else(|| serde::de::Error::custom("number expected"))
-}
-
-pub fn de_i64<'de, D: serde::Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
-    de_opt_i64(d)?.ok_or_else(|| serde::de::Error::custom("number expected"))
 }
 
 #[cfg(test)]
@@ -117,7 +95,6 @@ mod tests {
         assert_eq!(num(2.5), "2.5");
         assert_eq!(num(2.25), "2.25");
         assert_eq!(num(-0.001), "0");
-        assert_eq!(opt_num(None), "");
     }
 
     #[test]

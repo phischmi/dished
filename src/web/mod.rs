@@ -3,6 +3,7 @@
 //! The UI rejects cross-site form posts (`Sec-Fetch-Site` / `Origin` check)
 //! and sends a strict CSP plus `X-Frame-Options: DENY`.
 
+mod assets;
 pub mod i18n;
 pub mod pages;
 pub mod views;
@@ -20,10 +21,12 @@ use tower_http::{
     limit::RequestBodyLimitLayer, set_header::SetResponseHeaderLayer, trace::TraceLayer,
 };
 
+pub use assets::ASSET_VERSION;
+
 use crate::{app::AppState, auth, mcp};
 
-/// Cache-busting token for static assets.
-pub const ASSET_VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Shown in the footer.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Linked in the footer of every page. The AGPL asks anyone who runs a
 /// modified version as a service to offer its source, so forks point
@@ -100,7 +103,7 @@ pub fn router(state: AppState, shutdown: CancellationToken) -> Router {
         .merge(oauth_public)
         .merge(ui)
         .route("/healthz", get(healthz))
-        .route("/static/{file}", get(static_file))
+        .route("/static/{file}", get(assets::static_file))
         .route("/sw.js", get(service_worker))
         .route("/apple-touch-icon.png", get(touch_icon))
         .route("/apple-touch-icon-precomposed.png", get(touch_icon))
@@ -216,96 +219,4 @@ async fn touch_icon() -> Response {
         include_bytes!("../../static/apple-touch-icon.png").as_slice(),
     )
         .into_response()
-}
-
-/// The web app manifest with `?v=<version>` on its icon URLs, so an
-/// installed app and the browser fetch new icons after an update (the icons
-/// themselves are cached for good).
-fn manifest() -> String {
-    let raw = include_str!("../../static/manifest.webmanifest");
-    let mut out = String::with_capacity(raw.len() + 64);
-    let mut rest = raw;
-    while let Some(i) = rest.find("\"/static/") {
-        let end = rest[i + 1..].find('"').map_or(rest.len(), |j| i + 1 + j);
-        out.push_str(&rest[..end]);
-        out.push_str("?v=");
-        out.push_str(ASSET_VERSION);
-        rest = &rest[end..];
-    }
-    out.push_str(rest);
-    out
-}
-
-async fn static_file(axum::extract::Path(name): axum::extract::Path<String>) -> Response {
-    if name == "manifest.webmanifest" {
-        // A fixed URL that Chrome re-reads to update an installed app, so it
-        // must be revalidated.
-        return (
-            [
-                (header::CONTENT_TYPE, "application/manifest+json"),
-                (header::CACHE_CONTROL, "no-cache"),
-            ],
-            manifest(),
-        )
-            .into_response();
-    }
-    let (body, ctype): (&'static [u8], &str) = match name.as_str() {
-        "app.css" => (
-            include_bytes!("../../static/app.css"),
-            "text/css; charset=utf-8",
-        ),
-        "app.js" => (
-            include_bytes!("../../static/app.js"),
-            "text/javascript; charset=utf-8",
-        ),
-        "htmx.min.js" => (
-            include_bytes!("../../static/htmx.min.js"),
-            "text/javascript; charset=utf-8",
-        ),
-        "sse.min.js" => (
-            include_bytes!("../../static/sse.min.js"),
-            "text/javascript; charset=utf-8",
-        ),
-        "favicon.svg" => (include_bytes!("../../static/favicon.svg"), "image/svg+xml"),
-        "logo.svg" => (include_bytes!("../../static/logo.svg"), "image/svg+xml"),
-        "apple-touch-icon.png" => (
-            include_bytes!("../../static/apple-touch-icon.png"),
-            "image/png",
-        ),
-        "icon-192.png" => (include_bytes!("../../static/icon-192.png"), "image/png"),
-        "icon-512.png" => (include_bytes!("../../static/icon-512.png"), "image/png"),
-        "icon-maskable-512.png" => (
-            include_bytes!("../../static/icon-maskable-512.png"),
-            "image/png",
-        ),
-        _ => return StatusCode::NOT_FOUND.into_response(),
-    };
-    // Pages and the manifest reference assets with ?v=<version>, so those
-    // can be cached for good.
-    (
-        [
-            (header::CONTENT_TYPE, ctype),
-            (header::CACHE_CONTROL, "public, max-age=604800, immutable"),
-        ],
-        body,
-    )
-        .into_response()
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn manifest_icons_carry_the_version() {
-        let m = super::manifest();
-        let v: serde_json::Value = serde_json::from_str(&m).unwrap();
-        let icons = v["icons"].as_array().unwrap();
-        assert!(!icons.is_empty());
-        for i in icons {
-            let src = i["src"].as_str().unwrap();
-            assert!(
-                src.ends_with(&format!("?v={}", super::ASSET_VERSION)),
-                "{src}"
-            );
-        }
-    }
 }
